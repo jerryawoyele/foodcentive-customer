@@ -114,19 +114,14 @@ header .loc svg.downIcon,.sortMenu svg.downIcon{display:block;flex:none;width:1e
 .lift .liftTop button{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;padding:0;border-radius:50%;background:#ffffff30;line-height:1}
 .lift .liftTop button .downIcon{display:block;width:25px;height:25px}
 @media(max-width:600px){.shopHeader .pill{width:100%}}
-#loading{position:fixed;inset:0;z-index:9999;background:#faf7ed;display:grid;place-content:center;justify-items:center;gap:16px;transition:opacity .2s,visibility .2s}
-#loading.done{opacity:0;visibility:hidden;pointer-events:none}
-#loading strong{font:bold italic 36px Georgia;letter-spacing:-2px;color:#25172d}
 
-.loaderMark{display:grid;place-items:center;width:84px;height:84px;background:#dfff65;border-radius:50%;position:relative;color:#25172d}
-.loaderMark:after,.buffer:before{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid #d9ccff;border-top-color:#25172d;animation:spinFC .85s linear infinite}
-.loaderMark svg{animation:bobFC 1.2s ease-in-out infinite}
+.buffer:before{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid #d9ccff;border-top-color:#25172d;animation:spinFC .85s linear infinite}
 .buffer{display:none;pointer-events:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;background:#25172dbb;z-index:2}
 .buffer:before{inset:12px;border-color:#ffffff40;border-top-color:#dfff65}
 .reel.loadingVideo .buffer{display:block;animation:showFC .15s .12s both}
 img.pendingImage{background:linear-gradient(100deg,#ede7dd 30%,#fffaf2 50%,#ede7dd 70%) 0 0/250% 100%;animation:shineFC 1.3s linear infinite}
 @keyframes spinFC{to{transform:rotate(360deg)}}@keyframes bobFC{50%{transform:translateY(-4px) rotate(-6deg)}}@keyframes showFC{from{opacity:0}to{opacity:1}}@keyframes shineFC{to{background-position:-250% 0}}
-@media(prefers-reduced-motion:reduce){#loading,.loaderMark:after,.loaderMark svg,.buffer:before,.reel.loadingVideo .buffer,img.pendingImage{animation:none;transition:none}}
+@media(prefers-reduced-motion:reduce){.buffer:before,.reel.loadingVideo .buffer,img.pendingImage{animation:none;transition:none}}
 .stage .feedBack{display:inline-flex;align-items:center;gap:7px;position:absolute;z-index:5;top:16px;left:calc(12.5% + 16px);min-height:44px;padding:0 16px 0 12px;background:#201725b8;color:white;border:1px solid #ffffff45;border-radius:24px;backdrop-filter:blur(12px)}
 .stage .feedBack:hover{color:var(--lime)}
 @media(max-width:780px){.stage .feedBack{left:max(12px,calc(50% - 258px));top:12px}}
@@ -155,4 +150,5 @@ img.pendingImage{background:linear-gradient(100deg,#ede7dd 30%,#fffaf2 50%,#ede7
 @media(max-width:780px){.restaurant{margin:-16px -5.55556% 18px;border-radius:0}.cover{height:clamp(158px,45vw,228px)}.coverBack{top:14px;left:5%;font-size:13px;padding:10px 14px}.identity{display:block;padding:46px 5% 18px}.identity .seal{width:76px;height:76px;top:-39px;left:5%;font-size:29px;border-width:4px}.identity .pill{margin-top:17px;width:100%;min-height:44px}.shopFacts{gap:10px 14px}.shopFacts span{font-size:13px}.shopName h2{margin-bottom:11px}}
 html{-webkit-tap-highlight-color:transparent}
 :focus-visible{outline-color:var(--o)}
-</style><div id="loading" role="status" aria-label="Loading FoodCentive" aria-live="polite"><div class="loaderMark"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 17h20M4 14a8 8 0 0 1 16 0ZM12 6V3m-2 0h4M6 20h12"/></svg></div><strong>FoodCentive</strong></div><header></header><main></main><footer>FoodCentive · Private Lagos pilot &nbsp; / &nbsp; Sample restaurants and reviews. Payments, dispatch and view verification are simulated.</footer><dialog></dialog><div role=status id=toast></div><script src="/app.js"></script></html>
+body>header{position:sticky;top:0;z-index:40;background:#faf7ed}
+</style><header><strong class="brand">FoodCentive</strong></header><main></main><footer>FoodCentive · Private Lagos pilot &nbsp; / &nbsp; Sample restaurants and reviews. Payments, dispatch and view verification are simulated.</footer><dialog></dialog><div role=status id=toast></div><script defer src="./app.js"></script></html>

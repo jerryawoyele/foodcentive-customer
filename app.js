@@ -4,18 +4,18 @@ let menu=['Smoky Jollof & Chicken','Double Smash Burger','Chicken Shawarma','Pep
 let camps={};for(let id=1;id<=6;id++)camps[id]={id,pool:100000,rpm:500,name:'Taste & Tell'}
 let samples=['The rice tastes properly smoky. Get extra plantain!','Crispy edges, soft bun. Worth the mess.','The garlic sauce made this wrap.','Big slices with a lovely thin crust.','Ask for extra onions and yaji.','Fresh greens and a generous scoop of avocado.'].map((review,i)=>({review,i,alias:['Tomi','Ade','Chi','Jo','Amy','Ben'][i],views:[42400,27100,18300,15000,13000,11600][i]}))
 return {brands,menu,camps,samples,orders:[],cart:{},saved:[],area:0}}
-const clipURL=n=>'/reel'+n+'.mp4'
+const clipURL=n=>'./reel'+n+'.mp4'
 const $=s=>document.querySelector(s), main=$('main'),modal=$('dialog'),money=n=>'₦'+n.toLocaleString('en-NG',{maximumFractionDigits:2}),esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={logo:'M2 17h20M4 14a8 8 0 0 1 16 0ZM12 6V3m-2 0h4M6 20h12',pin:'M20 10q0 5-8 12Q4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',bag:'M4 7h16l1 14H3ZM8 10V6a4 4 0 0 1 8 0v4',heart:'M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z',plus:'M5 12h14M12 5v14',right:'M4 12h16m-7-7 7 7-7 7',left:'M20 12H4m7 7-7-7 7-7',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2',all:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',rice:'M2 11h20q-2 10-10 10T2 11M5 10q0-7 7-5 7-2 7 5',burger:'M3 10a9 7 0 0 1 18 0ZM2 14h20M3 17h18l-2 4H5z',pizza:'M3 5q9-5 18 0L12 22ZM5 9q7-4 14 0M11 11h1m2 3h.1',wrap:'M5 8q1-9 7-4 7-3 7 5l-4 12H9ZM6 9l11 6M9 17l10-8',grill:'M3 21 21 3M4 15l5 5 3-3-5-5zM10 9l5 5 4-4-5-5z',salad:'M4 18Q0 5 21 3q0 20-17 15ZM3 21 15 9'}
 const I=(k,f=false)=>'<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="'+(f?'currentColor':'none')+'"><path d="'+paths[k]+'"/></svg>'
 const cats=['All meals','Rice','Burgers','Shawarma','Pizza','Suya','Salads'],icons=['all','rice','burger','wrap','pizza','grill','salad'],nav=['Discover','Trending','Orders','Profile'],areas=['Yaba','Surulere','Ikeja','Lekki'],steps=['Order received','Preparing meal','Out for delivery','Delivered']
 let d,rev=0,tab=1,cat=0,q='',slide=0,shop=-1,sort=0,timer,busy=false
-const btn=(t,a,c='pill')=>'<button class="'+c+'" onclick="'+a+'">'+t+'</button>',img=n=>'<img src="/dish'+n+'.jpg" alt="'+esc(cats[n+1])+'">',M=i=>d.menu[i],B=i=>d.brands[M(i).b],qty=()=>Object.values(d.cart).reduce((a,b)=>a+b,0),total=()=>Object.keys(d.cart).reduce((a,i)=>a+M(i).price*d.cart[i],0)
+const btn=(t,a,c='pill')=>'<button class="'+c+'" onclick="'+a+'">'+t+'</button>',img=n=>'<img loading="lazy" decoding="async" src="./dish'+n+'.jpg" alt="'+esc(cats[n+1])+'">',M=i=>d.menu[i],B=i=>d.brands[M(i).b],qty=()=>Object.values(d.cart).reduce((a,b)=>a+b,0),total=()=>Object.keys(d.cart).reduce((a,i)=>a+M(i).price*d.cart[i],0)
 function toast(x){clearTimeout(timer);$('#toast').textContent=x;timer=setTimeout(()=>$('#toast').textContent='',2600)}
 function pop(title,s){modal.className=["Delivery area","Sort meals"].includes(title)?"picker":"";modal.innerHTML='<div class=row><h2>'+title+'</h2>'+btn('✕','modal.close()','circle')+'</div>'+s;if(!modal.open)modal.showModal();modal.scrollTop=0}
 modal.onclick=e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}
 
-function go(t=0,s=-1,reviewStore=-1){lower();modal.close();collection=null;favourites=false;filterStore=-1;onlyPosts=false;if(reviewStore>=0){filterStore=reviewStore;collection=reviews(reviewStore)}tab=t;shop=s;q='';cat=0;render();pageLoading();scrollTo({top:0,behavior:'smooth'})}
+function go(t=0,s=-1,reviewStore=-1){lower();modal.close();collection=null;favourites=false;filterStore=-1;onlyPosts=false;if(reviewStore>=0){filterStore=reviewStore;collection=reviews(reviewStore)}tab=t;shop=s;q='';cat=0;render();scrollTo({top:0,behavior:'smooth'})}
 Object.assign(paths,{trend:'M4 19 11 12l4 4 6-10M14 6h7v7',orders:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h6',person:'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0Z'})
 const downIcon='<svg class="downIcon" aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5.5 8 10.5 13 5.5"/></svg>'
 function head(){$('header').innerHTML=btn(I('logo')+'FoodCentive','go(1)','brand')+btn(I('pin')+'<span>'+areas[d.area]+', Lagos</span>'+downIcon,'locationBox()','loc')+'<nav aria-label="Main navigation">'+[1,0,2,3].map(i=>`<button type="button" onclick="go(${i})" ${i===tab?'class="on" aria-current="page"':''}><span class="navicon">${I(["search","trend","orders","person"][i])}</span><span class="navlabel">${nav[i]}</span></button>`).join('')+'</nav>'+btn(I('bag')+'<span class=bagtext>Bag</span> '+qty(),'bag()','pill dark')}
@@ -44,7 +44,7 @@ function add(i,open=false){if(B(i).status==='Paused')return pop('Ordering paused
 function change(i,v){if(!(d.cart[i]+=v))delete d.cart[i];save();head();bag()}
 const fee=()=>[1000,1300,1500,1800][d.area]
 function bag(){if(!qty())return pop('Your bag','<p>Your bag is empty.</p>'+btn('Find a meal','go()','pill hot'))
-pop('Your bag',Object.keys(d.cart).map(i=>`<div class=row><img class=thumb src="/dish${M(i).pic}.jpg"><div style="flex:1">${esc(M(i).name)}<p>${money(M(i).price*d.cart[i])}</p></div><div class=line>${btn('−','change('+i+',-1)','circle')}${d.cart[i]}${btn('+','change('+i+',1)','circle')}</div></div>`).join('')+'<form onsubmit="checkout(event)"><label>Delivery address · '+areas[d.area]+'<input required name=address value="'+esc(d.profile?.addresses?.[d.area]||'')+'" placeholder="Use a sample street address" maxlength=120 pattern=".*\\S.*"></label><label>Instructions<input name=note maxlength=100 placeholder="Optional"></label><p>Meals '+money(total())+' · Delivery '+money(fee())+'</p><p>Demo checkout · No charge or actual dispatch</p><button class="pill hot wide">Place order · '+money(total()+fee())+'</button></form>')}
+pop('Your bag',Object.keys(d.cart).map(i=>`<div class=row><img loading="lazy" decoding="async" class=thumb src="./dish${M(i).pic}.jpg"><div style="flex:1">${esc(M(i).name)}<p>${money(M(i).price*d.cart[i])}</p></div><div class=line>${btn('−','change('+i+',-1)','circle')}${d.cart[i]}${btn('+','change('+i+',1)','circle')}</div></div>`).join('')+'<form onsubmit="checkout(event)"><label>Delivery address · '+areas[d.area]+'<input required name=address value="'+esc(d.profile?.addresses?.[d.area]||'')+'" placeholder="Use a sample street address" maxlength=120 pattern=".*\\S.*"></label><label>Instructions<input name=note maxlength=100 placeholder="Optional"></label><p>Meals '+money(total())+' · Delivery '+money(fee())+'</p><p>Demo checkout · No charge or actual dispatch</p><button class="pill hot wide">Place order · '+money(total()+fee())+'</button></form>')}
 function checkout(e){e.preventDefault();if(B(Object.keys(d.cart)[0]).status==='Paused')return pop('Ordering paused','Please try again later.');let i=+Object.keys(d.cart)[0],b=M(i).b;d.orders.unshift({b,i,items:Object.keys(d.cart).map(j=>d.cart[j]+' × '+M(j).name).join(', '),cost:total()+fee(),...Object.fromEntries(new FormData(e.target)),area:areas[d.area],stage:0,placed:Date.now(),id:d.orders.length+1,cid:d.brands[b].active});d.cart={};save();go(2)}
 
 let favourites=false,orderBy='views',filterStore=-1,onlyPosts=false
@@ -55,7 +55,7 @@ function allReviews(){
 let collection=null,feedAt=0
 function resetReviews(){collection=null;filterStore=-1;onlyPosts=false;q='';orderBy='views';reviewHome()}
 function sampleClip(n){
-return '<video loop playsinline muted preload="metadata" aria-label="Sample food reel" src="'+clipURL(n)+'"></video><button class="playback" aria-label="Pause clip" onclick="toggleClip(this)"></button><span class="buffer" role="status" aria-label="Loading video"></span><div class="track"><i></i></div>'
+return '<video loop playsinline muted preload="none" aria-label="Sample food reel" data-src="'+clipURL(n)+'"></video><button class="playback" aria-label="Pause clip" onclick="toggleClip(this)"></button><span class="buffer" role="status" aria-label="Loading video"></span><div class="track"><i></i></div>'
 }
 function toggleClip(button){if(raised){lower();return}
  let v=button.previousElementSibling
@@ -70,6 +70,7 @@ function activeClip(){
  if(!v)return
  let button=el.querySelector('.playback')
  if(i!==feedAt||document.hidden||modal.open){el.classList.remove('loadingVideo');v.pause();return}
+ if(!v.hasAttribute('src'))v.src=v.dataset.src
  el.classList.toggle('loadingVideo',v.readyState<2&&!v.error&&!v.dataset.stopped)
  v.onwaiting=()=>{if(!v.paused)el.classList.add('loadingVideo')}
  v.oncanplay=v.onplaying=v.onerror=v.onloadeddata=()=>el.classList.remove('loadingVideo')
@@ -243,25 +244,6 @@ function tick(){
 function save(){try{localStorage.setItem('foodcentive.customer.v1',JSON.stringify({profile:d.profile,cart:d.cart,orders:d.orders,area:d.area,saved:d.saved}))}catch{toast('Browser storage unavailable. Changes last for this session.')}}
 d=seed()
 try{Object.assign(d,JSON.parse(localStorage.getItem('foodcentive.customer.v1')||'{}'))}catch{}
-let loadingId=0
-function pageLoading(initial=false){
- if(typeof window==='undefined')return
- const id=++loadingId,overlay=$('#loading')
- const show=()=>{if(id!==loadingId)return;overlay.classList.remove('done');main.setAttribute('aria-busy','true')}
- const delay=initial?null:setTimeout(show,160)
- if(initial)show()
- const media=Array.from(main.querySelectorAll('img:not(.ambient)')).filter(el=>el.getBoundingClientRect().top<innerHeight&&!el.complete)
- const video=main.querySelector('video')
- if(video&&video.readyState<2&&!video.error)media.push(video)
- const wait=el=>new Promise(resolve=>{
-  const end=()=>{el.removeEventListener('load',end);el.removeEventListener('loadeddata',end);el.removeEventListener('error',end);resolve()}
-  for(const event of ['load','loadeddata','error'])el.addEventListener(event,end)
- })
- let timeout
- const finish=()=>{clearTimeout(delay);clearTimeout(timeout);if(id===loadingId){overlay.classList.add('done');main.removeAttribute('aria-busy')}}
- timeout=setTimeout(finish,4500)
- Promise.all([...media.map(wait),new Promise(resolve=>setTimeout(resolve,initial?650:0))]).then(finish)
-}
 if(typeof window!=='undefined'){
  new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes){
  if(node.nodeType!==1)continue
@@ -273,4 +255,4 @@ if(typeof window!=='undefined'){
  }
  }}).observe(document.body,{subtree:true,childList:true})
 }
-tick();render();pageLoading(true);setInterval(tick,1000)
+tick();render();setInterval(tick,1000)
