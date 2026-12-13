@@ -6,5 +6,4 @@ let clips=Array.from({length:6},(_,i)=>'data:video/mp4;base64,'+fs.readFileSync(
 js='const clips='+JSON.stringify(clips)+';\n'+js.replace("const clipURL=n=>'./reel'+n+'.mp4'","const clipURL=n=>clips[n]")
 new Function(js)
 console.log(js.includes('./dish'))
-fs.writeFileSync('FoodCentive-Customer.html',read('index.html').replace('<script defer src="./app.js">',()=>'<script>'+js))
-
+fs.writeFileSync('FoodCentive-Customer.html',read('index.html') .replace('./favicon.svg','data:image/svg+xml;base64,'+fs.readFileSync('favicon.svg','base64')).replace('<script defer src="./app.js">',()=>'<script>'+js))
