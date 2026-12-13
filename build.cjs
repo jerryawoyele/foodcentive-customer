@@ -1,0 +1,10 @@
+const fs=require('fs'),read=p=>fs.readFileSync(p,'utf8')
+let images=Array.from({length:6},(_,i)=>'data:image/jpeg;base64,'+fs.readFileSync('dish'+i+'.jpg','base64'))
+let js='const imgs='+JSON.stringify(images)+';\n'+read('app.js')
+js=js.replaceAll("/dish'+n+'.jpg","'+imgs[n]+'").replaceAll('/dish${M(i).pic}.jpg','${imgs[M(i).pic]}').replaceAll("/dish'+m.pic+'.jpg","'+imgs[m.pic]+'")
+let clips=Array.from({length:6},(_,i)=>'data:video/mp4;base64,'+fs.readFileSync('reel'+i+'.mp4','base64'))
+js='const clips='+JSON.stringify(clips)+';\n'+js.replace("const clipURL=n=>'/reel'+n+'.mp4'","const clipURL=n=>clips[n]")
+new Function(js)
+console.log(js.includes('/dish'))
+fs.writeFileSync('FoodCentive-Customer.html',read('index.html').replace('<script src="/app.js">',()=>'<script>'+js))
+

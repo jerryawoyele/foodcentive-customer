@@ -1,0 +1,1 @@
+FoodCentive customer pilot. Open index.html or run node build.cjs to produce a standalone HTML file. Run node test.cjs for a smoke test. Browser-local sample data only. Demo orders advance automatically every five seconds. No payment, dispatch, view verification or payout services are connected.
