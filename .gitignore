@@ -4,3 +4,4 @@ FoodCentive-Customer.html
 node_modules/
 
 *.sqlite*
+dist/

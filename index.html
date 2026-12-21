@@ -1,94 +1,22 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#fffaf0">
-<title>FoodCentive · Register your Lagos restaurant</title>
-<link rel="icon" href="./favicon.svg">
-<link rel="manifest" href="./manifest.webmanifest">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#fffaf0;color:#27182c;font:16px/1.45 Arial,sans-serif}
-header,main{width:min(1140px,91%);margin:auto}
-header,header strong{display:flex;align-items:center;justify-content:space-between;gap:9px}
-header{padding:24px 0;border-bottom:1px solid #27182c29}
-strong{font-size:23px;letter-spacing:-1px}
-a{color:inherit;font-weight:700;text-underline-offset:5px}
-main{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:center;padding:5vh 0}
-.tag{font-size:12px;letter-spacing:2px;font-weight:bold}
-.tag:before{content:'';display:inline-block;width:10px;height:10px;background:#e84b19;border-radius:50%;margin-right:9px}
-h1{font-size:clamp(46px,5.4vw,78px);letter-spacing:-.065em;line-height:.99;margin:18px 0}
-em{font-family:Georgia;color:#c43c12;letter-spacing:-.06em}
-p{color:#5f535e;margin:10px 0 22px}
-section p{font-size:18px;max-width:460px}
-figure{margin:28px 0 0;position:relative}
-figure img{width:100%;height:clamp(210px,31vh,345px);object-fit:cover;border-radius:26px;display:block}
-figcaption{position:absolute;bottom:17px;left:17px;background:#dfff65;padding:8px 14px;border-radius:30px;font:bold 14px Arial;transform:rotate(-3deg)}
-article{background:white;padding:clamp(22px,3vw,42px);border-radius:28px;border:1px solid #e7dfd5;box-shadow:0 16px 48px #431a100c;min-width:0}
-h2{margin:0;font-size:30px;letter-spacing:-1.2px;line-height:1.1}
-label{display:block;font-size:14px;font-weight:bold;margin-bottom:14px}
-input,button{display:block;width:100%;font:16px Arial;border-radius:11px;padding:13px;margin-top:6px;border:1px solid #d6ced3;color:inherit}
-input:focus{outline:2px solid #c43c12}
-button{cursor:pointer;background:#29192e;color:#e1ff75;font-weight:bold;padding:17px;border:none}
-button:hover{background:#48284f}
-small{display:block;color:#695e66;margin:15px 0}
-#status{color:#a22b10;margin:10px 0 0}
-@media(max-width:800px){main{grid-template-columns:1fr;gap:24px;padding:28px 0}figure{display:none}header{padding:16px 0;font-size:13px}strong{font-size:19px}section p{font-size:16px;margin-bottom:0}h2{font-size:26px}}
-</style>
-</head>
-<body>
-<header><strong><img src="./favicon.svg" width="34" alt="">FoodCentive</strong><a href="./explore.html">Join a campaign ↗</a></header>
-<main>
-<section>
-<div class="tag">FOR RESTAURANTS · LAGOS</div>
-<h1>Get Lagos<br>talking about<br><em>your food.</em></h1>
-<p>Help diners discover your restaurant through short video reviews. Reward guests who share their favourite meals.</p>
-<figure><img src="./dish0.jpg" alt="Smoky jollof rice, grilled chicken and plantain"><figcaption>Smoky jollof &amp; chicken</figcaption></figure>
-</section>
-<article>
-<form>
-<h2>Register your restaurant</h2>
-<p>Across Lagos State · <a href="./explore.html#owner">Restaurant sign in</a></p>
-<label>Restaurant name<input required name="restaurant" autocomplete="organization" maxlength="100" placeholder="Restaurant or branch name"></label>
-<label>Area in Lagos<input required name="area" maxlength="80" placeholder="e.g. Epe, Ikeja or Lekki"></label>
-<label>Contact name<input required name="contact" autocomplete="name" maxlength="80" placeholder="Owner or manager"></label>
-<label>Phone number<input required name="phone" type="tel" autocomplete="tel" maxlength="24" placeholder="0801 234 5678"></label>
-<label>Email address<input required type="email" name="email" autocomplete="email" maxlength="160" placeholder="you@restaurant.com"></label>
-<small>By registering, you agree that FoodCentive can store these details and contact you about your application. Your listing stays private pending review.</small>
-<button>Register restaurant &nbsp; →</button>
-<p role="alert" id="status"></p>
-</form>
-<div hidden id="success" tabindex="-1">
-<h2>Application received</h2>
-<p>Keep this reference for follow-up. Your restaurant is pending review.</p>
-<strong id="reference"></strong><p>Save your private sign-in key now. It is shown once. Keep it separate from customer codes.</p><code style="overflow-wrap:anywhere"></code>
-<p><a href="./explore.html#owner">Open restaurant dashboard ↗</a></p>
-<a href="./index.html">Register another branch</a>
-</div>
-</article>
-</main>
-<script>
-const form=document.querySelector('form'), button=form.querySelector('button')
-form.onsubmit=async event=>{
- event.preventDefault()
- const status=document.querySelector('#status')
- button.disabled=true
- status.textContent='Saving your application…'
- try{
-  const response=await fetch('./api/restaurants',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(form))),signal:AbortSignal.timeout(15000)})
-  const result=await response.json()
-  if(response.status===400){status.textContent=result.error;return}
-  if(!response.ok||!result.reference)throw Error()
-  document.querySelector('#reference').textContent=result.reference
-  document.querySelector('code').textContent=result.key
-  form.reset()
-  form.hidden=true
-  const success=document.querySelector('#success')
-  success.hidden=false
-  success.focus()
- }catch{status.textContent='We couldn’t confirm your registration. Check your connection and try again.'}
- finally{button.disabled=false}
-}
-</script>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#faf7ed" />
+    <meta
+      name="description"
+      content="Register your Lagos restaurant or join a FoodCentive video campaign with a verified purchase."
+    />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>FoodCentive · Lagos</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

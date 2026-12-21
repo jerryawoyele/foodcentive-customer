@@ -1,16 +1,16 @@
 # FoodCentive Lagos
 
-Run npm start with Node 22.18+ and open http://127.0.0.1:4173/. Run npm test for the in-memory HTTP integration suite.
+With Node 22.18+, run `npm ci`, `npm run build` and `npm start` and open http://127.0.0.1:4173/. Run npm test for the in-memory HTTP integration suite.
 
 ## Restaurant onboarding
 
-Register each branch separately. Copy the private key into a password manager when first shown. The database stores only its digest. Use the key at /explore.html#owner. Reloading signs out.
+Register each branch separately. Copy the private key into a password manager when first shown. The database stores only its digest. Use the key at /dashboard. Reloading signs out.
 
 On the server, use node server.cjs --list to inspect private applications. Verify the branch and owner independently, then run node server.cjs --approve FC-... with its full reference. Registration references do not grant dashboard access. Key recovery is not automated.
 
 Publish reward terms and inclusive Lagos dates. After confirming payment in the restaurant's own records, enter a unique receipt identifier and give the resulting code to that diner. Treat codes like bearer tickets. Use branch-wide unique receipt numbers including date if the till resets daily.
 
-Diners open /explore.html, verify their code and submit a direct public video link and publication date. Staff must compare the original post date with campaign dates, confirm authorship and restaurant relevance, then approve or reject. The server checks declared dates. It does not retrieve social platform metadata. Rewards and contact are handled directly by the restaurant.
+Diners open /campaigns, verify their code and submit a direct public video link and publication date. Staff must compare the original post date with campaign dates, confirm authorship and restaurant relevance, then approve or reject. The server checks declared dates. It does not retrieve social platform metadata. Rewards and contact are handled directly by the restaurant.
 
 ## Hosting
 
@@ -19,3 +19,16 @@ One long-running Node instance with a persistent writable volume is required. Se
 ## API
 
 POST JSON to /api/{action}. Owner actions require the raw private key in the Authorization header. See test.cjs for request examples. Public actions are restaurants, discover, verify, submit and status. Owner actions are dashboard, create, issue and review. Dates use YYYY-MM-DD in Lagos. No native client is included in this web release.
+
+## Frontend and CDN
+
+The existing repository contains the React and TypeScript frontend in src and the Node API in server.cjs. Run npm run dev alongside npm start for hot reload. Vite proxies /api to port 4173. Production serves only the compiled dist files and API endpoints. The original /explore.html and /explore.html#owner bookmarks still work.
+
+For a single-origin deployment, run npm ci and npm run build on the build host, then deploy dist and server.cjs together. Start the service with node server.cjs. The optional Caddyfile expects FOODCENTIVE_HOST to be a domain you control and Node listening on loopback port 4173. Use caddy run --config Caddyfile in that directory. Keep the origin database on a persistent volume outside the static files.
+
+Configure a CDN in front of this HTTPS origin with these rules.
+
+- Cache successful GET and HEAD requests under /assets/ by path. Use origin Cache-Control (one year, immutable). Enable Brotli or gzip. Upload new assets before switching HTML, and retain previous versioned assets during rollout so open tabs can load their chunks.
+- Revalidate HTML, icons and manifest. Route /, /dashboard and /campaigns to the Node origin.
+- Bypass caching for /api/* including errors. Forward Authorization, request bodies and Content-Type without logging private headers or payloads. Apply edge request throttling.
+- Verify the production site by checking repeat requests for the same hashed asset at the edge. Confirm API responses stay no-store.

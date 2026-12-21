@@ -1,0 +1,5 @@
+# Use a hostname pointing to this origin. Keep the API on the same domain.
+{$FOODCENTIVE_HOST} {
+  encode zstd gzip
+  reverse_proxy 127.0.0.1:4173
+}
