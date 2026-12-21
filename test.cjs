@@ -1,19 +1,48 @@
-const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict')
-for(const js of [fs.readFileSync('app.js','utf8'),fs.readFileSync('FoodCentive-Customer.html','utf8').split('<script>')[1].split('</script>')[0]]){
-assert(!/Brand Studio|function (studio|settle|launch|newStore|meal|settings|advance)\(/i.test(js))
-let doc={},state={}
-vm.runInNewContext(js+`
-assert.deepEqual(Array.from($('header').innerHTML.match(/Trending|Discover|Orders|Profile/g)),['Trending','Discover','Orders','Profile'])
-for(let i of [1,0,2,3]){go(i);let bar=$('header').innerHTML;assert.equal(bar.split('aria-current="page"').length,2);assert(bar.includes('onclick="go('+i+')" class="on" aria-current="page"'));assert.equal(bar.split('class="navlabel"').length,5)}
-locationBox();assert.equal(modal.className,'picker');chooseSort();assert.equal(modal.className,'picker');modal.close()
-go(1);assert(!$('#reels').innerHTML.includes('Incentivised'));assert(!$('#reels').innerHTML.includes('lovely thin crust'));postDetails(3);assert.equal(raised.className,'lift up');assert(raised.innerHTML.includes('lovely thin crust'));orderLift(3,false,3);assert(!raised.innerHTML.includes('<img'));assert(raised.innerHTML.includes('Slice Club'));assert(raised.innerHTML.includes('Add ·'));assert(!modal.open);lower();assert.equal(raised,null);go(0);postDetails(0,true);assert.equal(raised,$('#lift-feature'));lower()
-for(let b=0;b<6;b++){let card=storeHeader(b);assert(card.includes('class="cover"'));assert(!card.includes('<img'));assert(card.includes('class=seal'));assert(card.includes('Video reviews'));assert(card.includes('min'));assert(card.includes('delivery'))}
-let light=wheelGesture();assert.equal(light(2,0),0);assert.equal(light(3,12),1);assert.equal(light(7,22),0);assert.equal(light(5,172),1);assert.equal(light(-6,280),-1)
-let swipe=wheelGesture();assert.equal(swipe(4,0),0);assert.equal(swipe(15,20),1);for(let t=40;t<1100;t+=20)assert.equal(swipe(18,t),0);assert.equal(swipe(-20,1400),-1)
-go(3);updateProfile({preventDefault(){},target:{alias:'Sam',address:'Test street'}});assert(main.innerHTML.includes('Sam'))
-go(0);let html=$('#list').innerHTML;assert(html.includes('Stores near you'));assert(html.indexOf('Popular foods')>html.indexOf('Stores near you'));assert.equal(html.split('class="storeTile').length-1,6);go(0,2);assert(main.innerHTML.includes('Wrap District'));assert(!$('#list').innerHTML.includes('Stores near you'));go(0);q='avocado';list();assert($('#list').innerHTML.includes('Leaf &amp; Lime'));assert(!$('#list').innerHTML.includes('Stack House'));go(0,3);assert(main.innerHTML.includes('Video reviews'));assert(!main.innerHTML.includes('From the last campaign'));assert(main.innerHTML.includes('go(1,-1,3)'));go(1,-1,3);assert.equal(collection.length,1);assert(main.innerHTML.includes('feedBack'));assert(main.innerHTML.includes('go(0,3)'));assert(!main.innerHTML.includes('reviewShelf'));assert($('#reels').innerHTML.includes('Slice Club'));assert(!$('#reels').innerHTML.includes('Ember Kitchen'));postDetails(0);assert(!raised.innerHTML.includes('Video reviews'));lower();go(0,3);assert(main.innerHTML.includes('Slice Club'));go(1);assert.equal(collection,null);postDetails(0);assert(!raised.innerHTML.includes('Video reviews'));lower();go(0);add(0,true);assert(modal.innerHTML.includes('Test street'));checkout({preventDefault(){},target:{address:'Test street',note:''}})
-assert(!main.innerHTML.includes('QR scan'));d.orders[0].placed-=16000;tick();assert(main.innerHTML.includes('QR scan'))
-invite(0);submitReview({preventDefault(){},target:{alias:'Sam',link:'https://youtu.be/demo',review:'Nice meal'}},0);go(3);assert(main.innerHTML.includes('Nice meal'));assert(!main.innerHTML.includes('Verify views'))
-`,{assert,URL,localStorage:{getItem:k=>state[k],setItem:(k,v)=>state[k]=v},setInterval(){},scrollTo(){},FormData:class{constructor(data){return Object.entries(data)}},document:{querySelector:s=>doc[s]??={close(){},showModal(){},querySelectorAll(){return []}}}})
-}
-console.log('Customer source and standalone tests passed')
+process.env.DB_PATH=':memory:'
+const {server,db}=require('./server.cjs')
+const assert=require('node:assert/strict')
+server.listen(0,'127.0.0.1',async()=>{
+ try{
+  const url='http://127.0.0.1:'+server.address().port+'/'
+  const call=async(route,data={},key='',status=200)=>{
+   const res=await fetch(url+'api/'+route,{method:'POST',body:JSON.stringify(data),headers:{'Content-Type':'application/json',Authorization:key}})
+   const result=await res.json()
+   assert.equal(res.status,status,route+': '+result.error)
+   return result
+  }
+  const data={restaurant:'Kitchen',contact:'Sam',area:'Epe',phone:'0801 234 5678',email:'sam@example.com'}
+  for(const field in data)await call('restaurants',{...data,[field]:''},'',400)
+  const {reference,key}=await call('restaurants',data)
+  await call('restaurants',{...data,phone:'+2348012345678'},'',400)
+  const other=await call('restaurants',{...data,area:'Ojo'})
+  const start=new Date(Date.now()+3600000).toISOString().slice(0,10)
+  const campaign={title:'Rice',terms:'Free drink',start,end:start}
+  await call('create',campaign,key,400)
+  db.exec('UPDATE owners SET approved=1')
+  const {id}=await call('create',campaign,key)
+  assert.equal((await call('discover')).campaigns.length,1)
+  const receipt={id,receipt:'ABC'}
+  await call('issue',receipt,other.key,400)
+  const {code}=await call('issue',receipt,key)
+  await call('issue',receipt,key,400)
+  await call('verify',{code:'bad'},'',400)
+  assert.equal((await call('verify',{code})).campaign.ref,reference)
+  const entry={code,url:'https://www.instagram.com/reel/test/',email:data.email,published:start}
+  await call('submit',{...entry,published:'2020-01-01'},'',400)
+  await call('submit',{...entry,url:'https://example.com'},'',400)
+  await call('submit',entry)
+  await call('submit',entry,'',400)
+  const second=await call('issue',{id,receipt:'xyz'},key)
+  await call('submit',{...entry,...second,url:entry.url+'?share=2'},'',400)
+  const review={id:(await call('dashboard',{},key)).entries[0].id,status:'Approved'}
+  await call('review',review,other.key,400)
+  await call('review',review,key)
+  assert.equal((await call('status',{code})).status,'Approved')
+  db.exec("UPDATE campaigns SET end='2020-01-01'")
+  await call('verify',second,'',400)
+  assert.equal((await call('discover')).campaigns.length,0)
+  for(const file of ['restaurants.sqlite','server.cjs'])assert.equal((await fetch(url+file)).status,404)
+  for(const file of ['','explore.html','app.js','manifest.webmanifest'])assert.equal((await fetch(url+file)).status,200)
+  console.log('FoodCentive integration tests passed')
+ }finally{server.close()}
+})
