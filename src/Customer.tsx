@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import { api, Form } from "./ui";
+import { api, Form, Icon } from "./ui";
 export type User = {
   name: string;
   email: string;
@@ -34,13 +34,24 @@ export function Heart({ story }: { story: string }) {
     </button>
   );
 }
+function ManageRestaurant() {
+  return (
+    <a className="manage" href="/restaurant">
+      <Icon name="Register" />
+      <span>Manage Restaurant</span>
+      <span aria-hidden="true">↗</span>
+    </a>
+  );
+}
 export function Profile() {
   const { user } = useContext(Customer);
   const [signup, setSignup] = useState(location.search === "?register");
+  const [visible, setVisible] = useState(false);
   if (user === undefined) return <p>Loading profile…</p>;
   if (user)
     return (
       <div className="column">
+        <ManageRestaurant />
         <section className="banner">
           <div className="eyebrow">Customer profile</div>
           <h1>{user.name}</h1>
@@ -79,11 +90,12 @@ export function Profile() {
       </div>
     );
   return (
-    <div className="column">
+    <div className="column account">
+      <ManageRestaurant />
       <article className="signin">
         <div className="eyebrow">Customer profile</div>
-        <h1>{signup ? "Create an account" : "Sign in"}</h1>
-        <p>Save videos and track your campaign entries.</p>
+        <h1>{signup ? "Create an account" : "Welcome back"}</h1>
+        <p>Sign in to save videos and track your campaigns.</p>
         <Form
           key={String(signup)}
           submit={async (values) => {
@@ -103,23 +115,37 @@ export function Profile() {
           </label>
           <label>
             Password
-            <input
-              type="password"
-              minLength={10}
-              maxLength={128}
-              name="password"
-              autoComplete={signup ? "new-password" : "current-password"}
-              required
-            />
+            <span className="password">
+              <input
+                type={visible ? "text" : "password"}
+                minLength={10}
+                maxLength={128}
+                name="password"
+                autoComplete={signup ? "new-password" : "current-password"}
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setVisible(!visible)}
+                aria-label={visible ? "Hide password" : "Show password"}
+              >
+                {visible ? "Hide" : "Show"}
+              </button>
+            </span>
           </label>
-          <small>Use at least 10 characters.</small>
+          {signup && <small>Use at least 10 characters.</small>}
           <button>{signup ? "Register" : "Sign in"}</button>
         </Form>
-        <button className="secondary" onClick={() => setSignup(!signup)}>
+        <button
+          className="secondary"
+          onClick={() => {
+            setVisible(false);
+            setSignup(!signup);
+          }}
+        >
           {signup ? "Already registered? Sign in" : "Create an account"}
         </button>
       </article>
-      <a href="/restaurant">Manage a restaurant ↗</a>
     </div>
   );
 }

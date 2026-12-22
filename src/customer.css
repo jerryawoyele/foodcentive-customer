@@ -56,10 +56,14 @@ dialog::backdrop {
   place-items: center;
   container-type: size;
 }
-.reel video {
+.reel video,
+.still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
-  max-width: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
 }
 .ambient {
   position: absolute;
@@ -380,12 +384,130 @@ select {
     height: 28px;
   }
 }
-.still {
-  height: 100%;
-  max-width: 100%;
-  object-fit: cover;
-}
+
 .reel[aria-hidden="true"] button,
 .reel[aria-hidden="true"] a {
   visibility: hidden;
+}
+body:has(.trending) #root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+body:has(.trending) header {
+  flex: none;
+}
+.trending {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 16px;
+}
+.trending .stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.trending .reels {
+  height: 100%;
+}
+.reelbar {
+  max-height: calc(100% - 24px);
+  overflow: auto;
+}
+.account {
+  max-width: 540px;
+  margin: 12px auto;
+}
+.manage {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  border-radius: 20px;
+  text-decoration: none;
+  background: var(--lime);
+  font-size: 18px;
+  margin-bottom: 20px;
+}
+.manage svg {
+  width: 30px;
+  height: 30px;
+}
+.manage span:last-child {
+  margin-left: auto;
+  font-size: 23px;
+}
+.manage:hover {
+  background: var(--lav);
+}
+.account .signin {
+  margin: 0;
+  border-top: 1px solid #25172d26;
+}
+.account h1 {
+  font-size: clamp(38px, 5vw, 56px);
+  margin: 14px 0;
+}
+.password {
+  position: relative;
+  display: block;
+}
+.password input {
+  padding-right: 74px;
+}
+.password button {
+  position: absolute;
+  right: 5px;
+  top: 2px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  padding: 0;
+  width: 64px;
+  height: 44px;
+  margin: 0;
+  border: 0;
+}
+.account .secondary,
+.dismiss:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.account .secondary:hover {
+  background: var(--lav);
+}
+@media (max-width: 760px) {
+  .trending {
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  header:has(nav[aria-label="Customer"]) {
+    justify-content: center;
+  }
+  .manage {
+    padding: 14px 18px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body:has(.trending) header {
+    min-height: 44px;
+  }
+  body:has(.trending) header .brand {
+    font-size: 21px;
+  }
+  .reelbar {
+    bottom: 5px;
+    padding: 3px 8px;
+  }
+  .reelbar .kitchen {
+    padding: 9px;
+  }
+  .reelbar .heart {
+    width: 38px;
+    height: 38px;
+  }
 }

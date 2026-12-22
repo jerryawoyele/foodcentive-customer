@@ -91,9 +91,11 @@ function App() {
             </a>
           ))}
         </nav>
-        <a className="switch" href={restaurant ? "/" : "/restaurant"}>
-          {restaurant ? "Customer" : "Restaurant"} ↗
-        </a>
+        {restaurant && (
+          <a className="switch" href="/">
+            Customer ↗
+          </a>
+        )}
       </header>
       <main
         className={
@@ -123,13 +125,11 @@ function App() {
           Like videos and join restaurant campaigns with a customer account.
         </p>
         <a className="pill" href="/profile">
-          Sign in
+          Sign In
         </a>
-        <a className="pill secondary" href="/profile?register">
-          Register
-        </a>
+
         <button className="dismiss" onClick={() => modal.current?.close()}>
-          Keep browsing
+          Keep Browsing
         </button>
       </dialog>
     </Customer.Provider>
