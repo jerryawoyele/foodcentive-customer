@@ -636,3 +636,48 @@ body:has(.trending) {
     transform: translateY(6px);
   }
 }
+
+@media (max-width: 768px) {
+  .trending .reel video,
+  .trending .reel .still {
+    object-fit: cover;
+  }
+}
+.creator {
+  padding: 18px 22px;
+  background: #fff;
+  border-radius: 20px;
+  margin: 16px 0;
+  overflow-wrap: anywhere;
+}
+.creator summary {
+  cursor: pointer;
+  font-weight: 750;
+  color: var(--ink);
+}
+.creator[open] summary {
+  margin-bottom: 18px;
+}
+.creator textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  min-height: 110px;
+  padding: 12px;
+  border: 1px solid #d9d2de;
+  border-radius: 14px;
+}
+.creator input {
+  max-width: 100%;
+  min-width: 0;
+}
+.column fieldset,
+.creator fieldset {
+  min-width: 0;
+}
+.column .manage {
+  margin-bottom: 16px;
+}
+.column .banner a {
+  color: inherit;
+}

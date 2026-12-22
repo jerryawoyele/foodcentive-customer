@@ -75,10 +75,10 @@ async function adminApi(user, data, res) {
         `SELECT id,name,email,suspended,(SELECT count(*)::int FROM entries WHERE customer=u.id) AS submissions,(SELECT count(*)::int FROM likes WHERE customer=u.id) AS likes FROM customers u ORDER BY id DESC`,
       ),
       many(
-        `SELECT c.id,c.title,c.terms,c.start,c."end",c.paused,a.restaurant,a.area,o.approved,(SELECT count(*)::int FROM receipts WHERE campaign=c.id) AS receipts,(SELECT count(*)::int FROM entries e JOIN receipts r ON r.code=e.code WHERE r.campaign=c.id) AS submissions FROM campaigns c JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref ORDER BY c.id DESC`,
+        `SELECT c.id,c.title,c.terms,c.start,c."end",c.paused,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area,COALESCE(o.approved,1) approved,(SELECT count(*)::int FROM receipts WHERE campaign=c.id AND decision IS DISTINCT FROM 'Rejected') AS receipts,(SELECT count(*)::int FROM entries e JOIN receipts r ON r.code=e.code WHERE r.campaign=c.id) AS submissions FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref ORDER BY c.id DESC`,
       ),
       many(
-        `SELECT e.id,e.email,e.status,e.url,e.published,e.created,r.receipt,c.start,c."end",c.title,a.restaurant FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id JOIN applications a ON a.reference=c.ref ORDER BY (e.status='Pending') DESC,e.id DESC`,
+        `SELECT e.id,e.email,e.status,e.url,e.published,e.created,r.code,r.purchased,CASE WHEN r.photo IS NOT NULL THEN r.purchased WHEN c.ref IS NULL THEN 'Not required' ELSE r.receipt END receipt,c.start,c."end",c.title,COALESCE(a.restaurant,'FoodCentive') restaurant FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id LEFT JOIN applications a ON a.reference=c.ref ORDER BY (e.status='Pending') DESC,e.id DESC`,
       ),
       many(
         `SELECT e.id,e.category,e.target,e.decision,e.created,u.name FROM admin_events e JOIN customers u ON u.id=e.actor ORDER BY e.id DESC LIMIT 100`,

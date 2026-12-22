@@ -14,9 +14,108 @@
     <link rel="icon" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>FoodCentive · Lagos</title>
+    <style>
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #faf7ed;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        transition:
+          opacity 0.2s,
+          visibility 0.2s;
+      }
+      #loading.done {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      #loading strong {
+        font: bold italic 36px Georgia;
+        letter-spacing: -2px;
+        color: #25172d;
+      }
+      .loaderMark {
+        display: grid;
+        place-items: center;
+        width: 84px;
+        height: 84px;
+        background: #dfff65;
+        border-radius: 50%;
+        position: relative;
+        color: #25172d;
+      }
+      .loaderMark:after,
+      .buffer:before {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        border-radius: 50%;
+        border: 3px solid #d9ccff;
+        border-top-color: #25172d;
+        animation: spinFC 0.85s linear infinite;
+      }
+      .loaderMark svg {
+        animation: bobFC 1.2s ease-in-out infinite;
+      }
+      @keyframes spinFC {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes bobFC {
+        50% {
+          transform: translateY(-4px) rotate(-6deg);
+        }
+      }
+      @keyframes showFC {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes shineFC {
+        to {
+          background-position: -250% 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .loaderMark:after,
+        .loaderMark svg {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        id="loading"
+        role="status"
+        aria-label="Loading FoodCentive"
+        aria-live="polite"
+      >
+        <div class="loaderMark">
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <path d="M2 17h20M4 14a8 8 0 0 1 16 0ZM12 6V3m-2 0h4M6 20h12" />
+          </svg>
+        </div>
+        <strong>FoodCentive</strong>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

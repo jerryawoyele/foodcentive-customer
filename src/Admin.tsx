@@ -1,3 +1,5 @@
+import { Creator, Proof } from "./CampaignTools";
+import { Loader } from "./ui";
 import { useState, useEffect, useContext, useRef } from "react";
 import { Customer } from "./Customer";
 import GoogleSignIn from "./GoogleSignIn";
@@ -40,6 +42,8 @@ type Row = {
   url: string;
   published: string;
   status: string;
+  code: string;
+  purchased: string;
   receipt: string;
   decision: string;
   created: string;
@@ -87,7 +91,7 @@ const explanations: Record<string, string> = {
   customers:
     "Suspension signs the customer out and hides their public videos. Restoring access lets them sign in again.",
   campaigns:
-    "Pausing stops new codes and entries and hides the campaign. Resuming makes it available during its scheduled dates.",
+    "Pausing stops new entries and hides the campaign. Resuming makes it available during its scheduled dates.",
   videos:
     "Check the original creator, restaurant and publication date. Approved links can appear in Trending. Rejected links are hidden.",
 };
@@ -126,7 +130,7 @@ export default function Admin() {
   useEffect(() => {
     if (user?.admin) void load();
   }, [user?.admin]);
-  if (user === undefined) return <p>Checking access…</p>;
+  if (user === undefined) return <Loader />;
   if (!user?.admin)
     return (
       <section className="column account">
@@ -234,6 +238,19 @@ export default function Admin() {
       </div>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
+      {tab === "campaigns" && (
+        <Creator
+          social
+          save={async (v) => {
+            await api("social", v);
+            await load();
+            setNotice("Social campaign published.");
+            setFilter("All");
+            setQuery("");
+            setPage(0);
+          }}
+        />
+      )}
       <div className="admin-tools">
         <h2>{titles[tab]}</h2>
         <div className="search">
@@ -319,7 +336,7 @@ export default function Admin() {
                   <h3>{r.title}</h3>
                   {r.restaurant} · {r.area}
                   <small>
-                    {r.start} – {r.end} · {r.receipts} codes · {r.submissions}{" "}
+                    {r.start} – {r.end} · {r.receipts} joins · {r.submissions}{" "}
                     entries
                   </small>
                   <details>
@@ -339,6 +356,7 @@ export default function Admin() {
                     {r.restaurant} · {r.title}
                   </h3>
                   {r.email} · Receipt {r.receipt}
+                  {r.purchased && <Proof code={r.code} />}
                   <small>
                     Campaign {r.start} – {r.end} · Reported publication{" "}
                     {r.published}

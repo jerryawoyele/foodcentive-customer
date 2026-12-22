@@ -8,7 +8,11 @@ const actions = new Set([
   "admin",
   "logout",
   "like",
-  "verify",
+  "join",
+  "proof",
+  "proof-review",
+  "stores",
+  "social",
   "submit",
   "status",
   "dashboard",
@@ -48,7 +52,10 @@ module.exports = async function handler(req, res) {
     const data = publicRead ? {} : req.body;
     if (!data || typeof data !== "object" || Array.isArray(data))
       return send(400, { error: "Invalid submission." });
-    if (Buffer.byteLength(JSON.stringify(data)) > 4096)
+    if (
+      Buffer.byteLength(JSON.stringify(data)) >
+      (action === "join" ? 3000000 : 4096)
+    )
       return send(413, { error: "Submission too large." });
     const result = await require("../server.cjs").customerApi(
       action,

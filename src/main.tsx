@@ -1,3 +1,4 @@
+import { Loader } from "./ui";
 import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, Icon } from "./ui";
@@ -44,19 +45,18 @@ function App() {
   const modal = useRef<HTMLDialogElement>(null);
   const pending = useRef(new Set<string>());
   useEffect(() => {
-    if (!restaurant)
-      api<{ user: User | null; offline?: boolean }>("profile")
-        .then((r) => {
-          setUser(r.user);
-          if (r.offline)
-            setError(
-              "Preview mode. Only sample content is available while the service is offline.",
-            );
-        })
-        .catch(() => {
-          setUser(null);
-          setError("Unable to load your account. Refresh to try again.");
-        });
+    api<{ user: User | null; offline?: boolean }>("profile")
+      .then((r) => {
+        setUser(r.user);
+        if (r.offline)
+          setError(
+            "Preview mode. Only sample content is available while the service is offline.",
+          );
+      })
+      .catch(() => {
+        setUser(null);
+        setError("Unable to load your account. Refresh to try again.");
+      });
   }, []);
   function prompt() {
     modal.current?.showModal();
@@ -118,13 +118,13 @@ function App() {
         {restaurant && (
           <div className="return-row">
             <a href="/">
-              <Icon name="Back" /> Back to Trending
+              <Icon name="Back" /> Customer
             </a>
             <span>Restaurant mode</span>
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-        <Suspense fallback={<p>Loading…</p>}>
+        <Suspense fallback={<Loader />}>
           {route === "/admin" ? (
             <Admin />
           ) : route === "/restaurant" ? (

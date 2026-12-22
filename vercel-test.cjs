@@ -42,13 +42,27 @@ async function test() {
   const { db, ready } = require("./server.cjs");
   await ready;
   try {
-    const store = await call("restaurants", {
-      restaurant: "Test Kitchen",
-      area: "Lekki",
-      contact: "Test",
-      phone: "08012345678",
-      email: "owner@example.com",
-    });
+    assert.equal((await call("restaurants", {})).code, 400);
+    await db.exec(
+      "INSERT INTO customers(email,name,google_sub) VALUES ('owner@example.com','Test','test'); INSERT INTO sessions(digest,customer,expires) VALUES ('" +
+        require("node:crypto")
+          .createHash("sha256")
+          .update("tester")
+          .digest("hex") +
+        "',1,9999999999999)",
+    );
+    const auth = { cookie: "fc_session=tester" };
+    const store = await call(
+      "restaurants",
+      {
+        restaurant: "Test Kitchen",
+        area: "Lekki",
+        contact: "Test",
+        phone: "08012345678",
+        email: "owner@example.com",
+      },
+      auth,
+    );
     assert.equal(store.code, 200);
     await db.exec("UPDATE owners SET approved=1");
     const browse = await call("browse");
@@ -60,7 +74,7 @@ async function test() {
       assert.match(response.headers["vercel-cdn-cache-control"], /s-maxage=30/);
     }
     assert.equal(
-      (await call("dashboard", {}, { authorization: store.data.key })).code,
+      (await call("dashboard", { ref: store.data.reference }, auth)).code,
       200,
     );
     const config = await call("google-config");

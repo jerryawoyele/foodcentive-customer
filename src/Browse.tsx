@@ -1,3 +1,4 @@
+import { Loader } from "./ui";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Customer, Heart } from "./Customer";
 import { api, Icon } from "./ui";
@@ -272,8 +273,7 @@ export default function Browse({ discover }: { discover: boolean }) {
         Unable to load restaurants. <a href={location.href}>Retry</a>
       </p>
     );
-  if (!catalog || (query.has("liked") && user === undefined))
-    return <p role="status">Loading restaurants…</p>;
+  if (!catalog || (query.has("liked") && user === undefined)) return <Loader />;
   const stories = [...catalog.stories, ...samples];
   if (!discover)
     return (

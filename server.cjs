@@ -40,6 +40,17 @@ function validDay(day) {
 }
 const { identify, clientId } = require("./identity.cjs");
 const { adminApi, isAdmin } = require("./admin.cjs");
+
+function business(me) {
+  if (!me?.email) return false;
+  const domain = me.email.split("@")[1] || "";
+  return (
+    /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) &&
+    !/(^|\.)(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|mail|fastmail|hey|zoho|yandex|tutanota|tuta|pm|qq|inbox|protonmail|rocketmail)\./i.test(
+      domain,
+    )
+  );
+}
 async function customerApi(route, data, req, res) {
   const token =
     /(?:^|;\s*)fc_session=([\w-]+)/.exec(req.headers.cookie || "")?.[1] || "";
@@ -124,11 +135,16 @@ async function customerApi(route, data, req, res) {
             email: me.email,
             name: me.name,
             admin: isAdmin(me),
+            business: business(me),
+            joins: await many(
+              "SELECT campaign,decision,purchased FROM receipts WHERE buyer=$1 ORDER BY issued DESC",
+              me.id,
+            ),
             likes: (
               await many("SELECT story FROM likes WHERE customer=$1", me.id)
             ).map((r) => r.story),
             entries: await many(
-              "SELECT title,restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
+              "SELECT c.id campaign,title,COALESCE(restaurant,'FoodCentive') restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
               me.id,
             ),
           }
@@ -143,7 +159,12 @@ async function customerApi(route, data, req, res) {
         "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
       ),
     };
-  if (["like", "verify", "submit", "status"].includes(route) && !me) {
+  if (
+    ["like", "join", "stores", "proof-review", "submit", "status"].includes(
+      route,
+    ) &&
+    !me
+  ) {
     res.statusCode = 401;
     return invalid("Sign in to continue.");
   }
@@ -175,35 +196,76 @@ async function customerApi(route, data, req, res) {
 async function api(route, data, key, me) {
   const now = new Date(),
     today = new Date(+now + 3600000).toISOString().slice(0, 10);
-  if (route === "restaurants") return register(data);
-  const select =
-    "SELECT c.*,a.restaurant,a.area FROM campaigns c JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref AND o.approved=1 AND NOT c.paused";
-  if (route === "discover")
+  if (route === "stores")
     return {
-      campaigns: await many(
-        select + ' WHERE $1 BETWEEN start AND "end" ORDER BY id DESC',
-        today,
+      stores: await many(
+        "SELECT ref,restaurant,area,approved FROM owners JOIN applications ON reference=ref WHERE manager=$1 ORDER BY submitted DESC",
+        me.id,
       ),
     };
-  if (["verify", "submit", "status"].includes(route)) {
-    const code = clean(data.code, 32).toUpperCase();
-    const row = await one(
-      select + " JOIN receipts r ON r.campaign=c.id WHERE r.code=$1",
-      code,
+  if (route === "restaurants") {
+    if (!business(me) || me.email !== clean(data.email, 160).toLowerCase())
+      return invalid("Sign in with the matching business Google account.");
+    return register(data, me.id);
+  }
+  const select = `SELECT c.*,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
+  if (route === "discover")
+    return { campaigns: await many(select + " ORDER BY id DESC", today) };
+  if (route === "join" || route === "submit") {
+    if (!Number.isSafeInteger(data.id))
+      return invalid("Select an active campaign.");
+    const row = await one(select + " AND c.id=$2", today, data.id);
+    if (!row) return invalid("This campaign is closed.");
+    if (route === "join") {
+      const photo = row.ref ? clean(data.photo, 2900000) : null;
+      if (row.ref) {
+        if (
+          !validDay(data.purchased) ||
+          data.purchased < row.start ||
+          data.purchased > today
+        )
+          return invalid(
+            "Purchase must be within this campaign and no later than today.",
+          );
+        if (
+          !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]{100,}={0,2}$/.test(
+            photo,
+          )
+        )
+          return invalid("Upload a clear receipt photo.");
+      }
+      const decision = row.ref ? "Pending" : "Approved";
+      const saved = await one(
+        `INSERT INTO receipts(code,campaign,receipt,issued,owner_ref,buyer,photo,purchased,decision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING decision`,
+        secret(),
+        row.id,
+        photo ? hash(Buffer.from(photo.split(",")[1], "base64")) : null,
+        now.toISOString(),
+        row.ref,
+        me.id,
+        photo,
+        row.ref ? data.purchased : null,
+        decision,
+      );
+      return (
+        saved ||
+        invalid(
+          "Already joined or receipt already used. Refresh to check your status.",
+        )
+      );
+    }
+    const proof = await one(
+      "SELECT code,purchased FROM receipts WHERE buyer=$1 AND campaign=$2 AND decision='Approved'",
+      me.id,
+      row.id,
     );
-    if (!row) return invalid("Check your purchase code.");
-    const entry = await one(
-      "SELECT status,customer FROM entries WHERE code=$1",
-      code,
-    );
-    if (route === "status")
-      return entry?.customer === me.id
-        ? { status: entry.status }
-        : invalid("No submission on this account.");
-    if (entry) return invalid("Already submitted. Choose Check status.");
-    if (today < row.start || today > row.end)
-      return invalid("This campaign is closed.");
-    if (route === "verify") return { campaign: row };
+    if (!proof)
+      return invalid(
+        "Join first. Restaurant entries require an approved receipt.",
+      );
+    const code = proof.code;
+    if (data.published < proof.purchased)
+      return invalid("Publish on or after the purchase date.");
     const url = video(data.url),
       email = me.email;
     if (!url)
@@ -233,18 +295,58 @@ async function api(route, data, key, me) {
         )
       ).changes
     )
-      return invalid("That video or code has already been used.");
+      return invalid("That video or entry has already been used.");
     return { status: "Pending" };
   }
-  const owner = await one(
-    "SELECT ref,approved FROM owners WHERE digest=$1",
-    hash(key),
-  );
-  if (!owner) return invalid("Check your private restaurant key.");
+  if (route === "proof" && isAdmin(me)) {
+    return (
+      (await one(
+        "SELECT photo FROM receipts WHERE code=$1 AND photo IS NOT NULL",
+        data.code,
+      )) || invalid("Receipt unavailable.")
+    );
+  }
+  const social = route === "social" && isAdmin(me);
+  const owner = social
+    ? { ref: null, approved: 1 }
+    : await one(
+        "SELECT ref,approved FROM owners WHERE (manager=$1 AND ref=$2) OR (manager IS NULL AND digest=$3)",
+        me?.id || null,
+        data.ref || "",
+        hash(key),
+      );
+  if (!owner) return invalid("Sign in to the restaurant account.");
   const { ref, approved } = owner;
+  if (route === "proof")
+    return (
+      (await one(
+        "SELECT photo FROM receipts WHERE owner_ref=$1 AND code=$2 AND photo IS NOT NULL",
+        ref,
+        data.code,
+      )) || invalid("Receipt unavailable.")
+    );
+  if (
+    route === "proof-review" &&
+    approved === 1 &&
+    ["Approved", "Rejected"].includes(data.status)
+  ) {
+    return (
+      (await one(
+        `UPDATE receipts r SET decision=$1,receipt=CASE WHEN $1='Rejected' THEN NULL ELSE receipt END WHERE owner_ref=$2 AND code=$3 AND decision='Pending' AND EXISTS(SELECT 1 FROM campaigns c WHERE c.id=r.campaign AND c.ref=$2 AND NOT paused AND $4 BETWEEN start AND "end" AND r.purchased BETWEEN start AND $4) RETURNING decision`,
+        data.status,
+        ref,
+        data.code,
+        today,
+      )) || invalid("Receipt already reviewed or campaign closed.")
+    );
+  }
   if (route === "dashboard")
     return {
       ...owner,
+      proofs: await many(
+        "SELECT code,purchased,title,start,c.\"end\" FROM receipts r JOIN campaigns c ON c.id=r.campaign WHERE owner_ref=$1 AND decision='Pending' ORDER BY issued",
+        ref,
+      ),
       ...(await one(
         "SELECT restaurant,area FROM applications WHERE reference=$1",
         ref,
@@ -254,12 +356,12 @@ async function api(route, data, key, me) {
         ref,
       ),
       entries: await many(
-        'SELECT e.id,e.email,e.url,e.status,e.published,c.title,c.start,c."end",r.receipt FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id WHERE c.ref=$1 ORDER BY e.id DESC',
+        'SELECT e.id,e.email,e.url,e.status,e.published,c.title,c.start,c."end",r.purchased receipt FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id WHERE c.ref=$1 ORDER BY e.id DESC',
         ref,
       ),
     };
   if (approved !== 1) return invalid("Restaurant approval is pending.");
-  if (route === "create") {
+  if (route === "create" || social) {
     const { start, end } = data,
       title = clean(data.title, 80),
       terms = clean(data.terms, 500);
@@ -274,50 +376,20 @@ async function api(route, data, key, me) {
       return invalid(
         "Enter a title, reward rules and valid dates starting today or later.",
       );
-    return {
-      id: (
-        await run(
-          'INSERT INTO campaigns(ref,title,terms,start,"end") VALUES($1,$2,$3,$4,$5) RETURNING id',
-          ref,
-          title,
-          terms,
-          start,
-          end,
-        )
-      ).rows[0].id,
-    };
-  }
-  if (route === "issue") {
-    const receipt = clean(data.receipt, 64).toUpperCase();
-    if (
-      !receipt ||
-      !(await one(
-        'SELECT id FROM campaigns WHERE ref=$1 AND id=$2 AND NOT paused AND $3 BETWEEN start AND "end"',
-        ref,
-        data.id,
-        today,
-      ))
-    )
-      return invalid("Enter a receipt number for an active campaign.");
-    if (
-      await one(
-        "SELECT code FROM receipts JOIN campaigns ON campaigns.id=campaign WHERE ref=$1 AND receipt=$2",
-        ref,
-        receipt,
-      )
-    )
-      return invalid("Receipt already used.");
-    const code = randomBytes(8).toString("hex").toUpperCase();
-    const issued = await run(
-      "INSERT INTO receipts VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-      code,
-      data.id,
-      receipt,
-      now.toISOString(),
+
+    const asset = social ? clean(data.asset, 1000) : null;
+    if (social && !/^https:\/\/[^\s]+$/i.test(asset))
+      return invalid("Use an HTTPS link for the share kit.");
+    return one(
+      `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",asset) VALUES($1,$2,$3,$4,$5,$6) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,
       ref,
+      title,
+      terms,
+      start,
+      end,
+      asset,
+      me?.id || null,
     );
-    if (!issued.changes) return invalid("Receipt already used.");
-    return { code };
   }
   if (route === "review" && ["Approved", "Rejected"].includes(data.status)) {
     if (
@@ -335,7 +407,7 @@ async function api(route, data, key, me) {
   return invalid("Request unavailable.");
 }
 
-async function register(data) {
+async function register(data, manager) {
   const fields = {
     restaurant: 100,
     area: 80,
@@ -359,21 +431,19 @@ async function register(data) {
   const email = data.email.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { error: "Enter a valid email address." };
-  const reference = "FC-" + randomUUID().slice(0, 13).toUpperCase(),
-    key = secret();
+  const reference = "FC-" + randomUUID().slice(0, 13).toUpperCase();
   const linked = await one(
-    "WITH added AS (INSERT INTO applications(reference,restaurant,area,contact,phone,email) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING reference) INSERT INTO owners(ref,digest) SELECT reference,$7 FROM added RETURNING ref",
+    "WITH added AS (INSERT INTO applications(reference,restaurant,area,contact,phone,email) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING reference) INSERT INTO owners(ref,digest,manager) SELECT reference,NULL,$7 FROM added RETURNING ref",
     reference,
     restaurant,
     area,
     contact,
     phone,
     email,
-    hash(key),
+    manager,
   );
-  if (!linked)
-    return invalid("Already registered. Sign in with your restaurant key.");
-  return { reference, key };
+  if (!linked) return invalid("Already registered. Open your dashboard.");
+  return { reference };
 }
 const types = {
   html: "text/html; charset=utf-8",
@@ -404,7 +474,8 @@ const server = createServer(async (req, res) => {
       req.setEncoding("utf8");
       for await (const part of req) {
         body += part;
-        if (body.length > 4096) return reply(413, {});
+        if (body.length > (file === "api/join" ? 3000000 : 4096))
+          return reply(413, {});
       }
       let data;
       try {

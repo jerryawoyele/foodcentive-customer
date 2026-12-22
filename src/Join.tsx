@@ -1,173 +1,153 @@
-import { Customer } from "./Customer";
 import { useContext, useEffect, useState } from "react";
-import { api, Icon, Details, Form, type Listing } from "./ui";
+import { Customer } from "./Customer";
+import { api, Details, Form, Loader, type Listing } from "./ui";
+async function compress(file: File) {
+  if (!file?.size || file.size > 15000000)
+    throw Error("Select a receipt photo under 15 MB.");
+  const img = await createImageBitmap(file).catch(() => {
+    throw Error("Use a JPEG or PNG photo.");
+  });
+  const canvas = document.createElement("canvas"),
+    scale = Math.min(1, 1700 / Math.max(img.width, img.height));
+  canvas.width = img.width * scale;
+  canvas.height = img.height * scale;
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  const result = canvas.toDataURL("image/jpeg", 0.82);
+  if (result.length > 2900000) throw Error("Crop the receipt and try again.");
+  return result;
+}
 export default function Join() {
   const { user, prompt } = useContext(Customer);
-  const [list, setList] = useState<Listing[]>(),
-    [query, setQuery] = useState(""),
-    [failed, setFailed] = useState(false);
-  const [purchase, setPurchase] = useState<{
-      code: string;
-      campaign: Listing;
-    }>(),
-    [message, setMessage] = useState("");
+  const [list, set] = useState<Listing[]>(),
+    [error, fail] = useState("");
   useEffect(() => {
     api<{ campaigns: Listing[] }>("discover")
-      .then((r) => setList(r.campaigns))
-      .catch(() => setFailed(true));
+      .then((r) => set(r.campaigns))
+      .catch((e) => fail(String(e)));
   }, []);
-  const matches = list?.filter((c) =>
-    [c.restaurant, c.title, c.area]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  if (error) return <p role="alert">{error}</p>;
+  if (!list || user === undefined) return <Loader />;
   return (
     <div className="column campaigns">
       <section className="banner">
-        <div className="eyebrow">Restaurant campaigns</div>
-        <h1>
-          Share your <em>food story.</em>
-        </h1>
-        <ol className="steps">
-          <li>Ask for a code after paying at the restaurant.</li>
-          <li>Publish your video during the campaign.</li>
-          <li>Submit your code and video link here.</li>
-        </ol>
-        {!user && <button onClick={prompt}>Join a campaign →</button>}
+        <div className="eyebrow">Open now</div>
+        <h1>Campaigns</h1>Choose a brief, share your video and track it in
+        Profile.
       </section>
-      {user && (
-        <article id="join">
-          <>
-            {purchase ? (
-              <Form
-                key="video"
-                submit={async (values) => {
-                  await api("submit", { ...values, code: purchase.code });
-                  setMessage(
-                    "Video submitted for review. Keep your purchase code to check the status.",
-                  );
-                  setPurchase(undefined);
-                }}
-              >
-                <div className="eyebrow">
-                  Purchase verified · {purchase.campaign.restaurant}
-                </div>
-                <Details item={purchase.campaign} />
-                <p>Submitting as {user?.email}</p>
-                <label>
-                  Public TikTok, Instagram Reel or YouTube link
-                  <input
-                    type="url"
-                    required
-                    name="url"
-                    placeholder="https://"
-                  />
-                </label>
-                <label>
-                  Original publication date (WAT)
-                  <input
-                    type="date"
-                    required
-                    name="published"
-                    min={purchase.campaign.start}
-                    max={purchase.campaign.end}
-                  />
-                </label>
-                <button>Submit video</button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setPurchase(undefined)}
-                >
-                  Change code
-                </button>
-              </Form>
-            ) : (
-              <Form
-                key="code"
-                submit={async ({ code }, action) => {
-                  setMessage("");
-                  if (action === "status")
-                    setMessage(
-                      "Entry status · " +
-                        (await api<{ status: string }>("status", { code }))
-                          .status,
-                    );
-                  else
-                    setPurchase({
-                      code,
-                      campaign: (
-                        await api<{ campaign: Listing }>("verify", { code })
-                      ).campaign,
-                    });
-                }}
-              >
-                <label>
-                  Purchase code
-                  <input
-                    required
-                    name="code"
-                    maxLength={16}
-                    autoComplete="off"
-                    placeholder="Enter your restaurant code"
-                  />
-                </label>
-                <div className="actions">
-                  <button>Verify purchase</button>
-                  <button className="secondary" value="status">
-                    Check status
-                  </button>
-                </div>
-              </Form>
-            )}
-            {message && <p role="status">{message}</p>}
-          </>
-        </article>
-      )}
-      <h2>Active campaigns</h2>
-      <div className="search">
-        <Icon name="Search" />
-        <input
-          type="search"
-          aria-label="Search campaigns"
-          placeholder="Campaign, area or restaurant"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {failed ? (
-        <p role="alert">
-          Campaigns unavailable. <a href="/campaigns">Retry</a>
-        </p>
-      ) : !matches ? (
-        <p>Loading campaigns…</p>
-      ) : !matches.length ? (
-        <p className="empty">
-          {query ? "No matching campaigns." : "No active campaigns yet."}
-          {!query && <a href="/discover">Explore restaurants →</a>}
-        </p>
-      ) : (
-        matches.map((c) => (
-          <article key={c.id}>
+      {!list.length && <article>No active campaigns right now.</article>}
+      {list.map((c) => {
+        const proof = user?.joins.find((j) => j.campaign === c.id),
+          entry = user?.entries.find((e) => e.campaign === c.id);
+        const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+        async function send(route: string, v: object) {
+          await api(route, { id: c.id, ...v });
+          history.replaceState(null,"","/campaigns#item-" + c.id);
+          location.reload();
+        }
+        return (
+          <article key={c.id} id={"item-" + c.id}>
             <div className="eyebrow">
               {c.restaurant} · {c.area}
             </div>
             <Details item={c} />
-            <button
-              onClick={() =>
-                user
-                  ? document
-                      .querySelector<HTMLInputElement>('[name="code"]')
-                      ?.focus()
-                  : prompt()
-              }
-            >
-              Join campaign
-            </button>
+            {c.asset && (
+              <p>
+                <a href={c.asset} target="_blank" rel="noreferrer">
+                  Open media kit ↗
+                </a>{" "}
+                · No purchase needed
+              </p>
+            )}
+            {entry ? (
+              <p>Video · {entry.status}</p>
+            ) : !user ? (
+              <button onClick={prompt}>Join campaign →</button>
+            ) : proof?.decision === "Pending" ? (
+              <p>
+                Receipt under review. Return here after approval to link your
+                video.
+              </p>
+            ) : proof?.decision === "Approved" ? (
+              <>
+                <p>
+                  {c.asset ? "Joined" : "Receipt approved"} · Submit by {c.end}
+                </p>
+                <Form submit={(v) => send("submit", v)}>
+                  <label>
+                    TikTok, Instagram Reel or YouTube link
+                    <input
+                      name="url"
+                      type="url"
+                      required
+                      placeholder="https://"
+                    />
+                  </label>
+                  <label>
+                    Publication date
+                    <input
+                      type="date"
+                      name="published"
+                      min={proof.purchased || c.start}
+                      max={today}
+                      required
+                    />
+                  </label>
+                  <button>Submit video</button>
+                </Form>
+              </>
+            ) : c.asset ? (
+              <Form submit={() => send("join", {})}>
+                <button>Join campaign →</button>
+              </Form>
+            ) : (
+              <>
+                {proof && (
+                  <p>Receipt rejected. Upload another valid receipt.</p>
+                )}
+                <details className="creator">
+                  <summary>Join with a receipt →</summary>
+                  <p>
+                    Show the restaurant, transaction number and date. Hide
+                    payment details. The restaurant must approve your receipt
+                    before you link a video. Submit both before the campaign
+                    ends.
+                  </p>
+                  <Form
+                    submit={async (v) =>
+                      send("join", {
+                        purchased: v.purchased,
+                        photo: await compress(v.photo as unknown as File),
+                      })
+                    }
+                  >
+                    <label>
+                      Purchase date
+                      <input
+                        name="purchased"
+                        type="date"
+                        min={c.start}
+                        max={today}
+                        required
+                      />
+                    </label>
+                    <label>
+                      Receipt photo
+                      <input
+                        type="file"
+                        name="photo"
+                        accept="image/jpeg,image/png,image/webp"
+                        required
+                      />
+                    </label>
+                    <button>Send for review</button>
+                  </Form>
+                </details>
+              </>
+            )}
           </article>
-        ))
-      )}
+        );
+      })}
     </div>
   );
 }

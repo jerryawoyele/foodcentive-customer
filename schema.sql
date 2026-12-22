@@ -24,3 +24,12 @@ CREATE TABLE IF NOT EXISTS admin_events (
  category TEXT NOT NULL, target TEXT NOT NULL, decision TEXT NOT NULL,
  created TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE owners ADD COLUMN IF NOT EXISTS manager INTEGER REFERENCES customers(id);
+ALTER TABLE campaigns ADD COLUMN IF NOT EXISTS asset TEXT;
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS buyer INTEGER REFERENCES customers(id);
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS photo TEXT;
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS purchased TEXT;
+ALTER TABLE receipts ADD COLUMN IF NOT EXISTS decision TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS one_join ON receipts(campaign,buyer) WHERE buyer IS NOT NULL AND decision <> 'Rejected';
+CREATE UNIQUE INDEX IF NOT EXISTS one_photo ON receipts(receipt) WHERE photo IS NOT NULL AND decision <> 'Rejected';

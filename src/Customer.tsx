@@ -1,12 +1,21 @@
+import { Loader } from "./ui";
 import { createContext, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
+  business?: boolean;
+  joins: { campaign: number; decision: string; purchased: string }[];
   admin?: boolean;
   name: string;
   email: string;
   likes: string[];
-  entries: { title: string; restaurant: string; url: string; status: string }[];
+  entries: {
+    campaign: number;
+    title: string;
+    restaurant: string;
+    url: string;
+    status: string;
+  }[];
 };
 export const Customer = createContext<{
   user: User | null | undefined;
@@ -38,7 +47,7 @@ export function Heart({ story }: { story: string }) {
 }
 function ManageRestaurant() {
   return (
-    <a className="manage" href="/restaurant">
+    <a className="manage" href="/dashboard">
       <Icon name="Register" />
       <span>Manage Restaurant</span>
       <Icon name="Arrow" />
@@ -47,18 +56,22 @@ function ManageRestaurant() {
 }
 export function Profile() {
   const { user } = useContext(Customer);
-  if (user === undefined) return <p>Loading profile…</p>;
+  if (user === undefined) return <Loader />;
   if (user)
     return (
       <div className="column">
-        <ManageRestaurant />
+        {user.business && !user.admin && <ManageRestaurant />}
         {user.admin && (
-          <a className="pill" href="/admin">
-            Open admin dashboard →
+          <a className="manage" href="/admin">
+            <Icon name="Dashboard" />
+            <span>Open admin dashboard</span>
+            <Icon name="Arrow" />
           </a>
         )}
         <section className="banner">
-          <div className="eyebrow">Customer profile</div>
+          <div className="eyebrow">
+            {user.admin ? "Admin profile" : "Customer profile"}
+          </div>
           <h1>{user.name}</h1>
           {user.email}
           <Form
@@ -77,6 +90,15 @@ export function Profile() {
           <p>Tap the heart on a video to save it here.</p>
         )}
         <h2>My campaigns</h2>
+        {user.joins.some(
+          (j) => !user.entries.some((e) => e.campaign === j.campaign),
+        ) && (
+          <p>
+            <a href="/campaigns">
+              Check receipts and finish joined campaigns →
+            </a>
+          </p>
+        )}
         {user.entries.length ? (
           user.entries.map((e) => (
             <article key={e.url}>
@@ -96,7 +118,6 @@ export function Profile() {
     );
   return (
     <div className="column account">
-      <ManageRestaurant />
       <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />

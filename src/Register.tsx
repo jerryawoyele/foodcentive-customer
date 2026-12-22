@@ -1,127 +1,125 @@
-import { api, Form, CopyCode } from "./ui";
-import dish from "../dish0.jpg";
-import "./theme.css";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { Customer } from "./Customer";
+import GoogleSignIn from "./GoogleSignIn";
+import { api, Form, Loader } from "./ui";
 export default function Register() {
-  const [saved, setSaved] = useState<{ key: string; reference: string }>();
+  const { user } = useContext(Customer);
+  const [draft, set] = useState<{ restaurant: string; email: string } | null>(
+    () => JSON.parse(sessionStorage.getItem("registration") || "null"),
+  );
+  function reset() {
+    sessionStorage.removeItem("registration");
+    set(null);
+  }
+  if (user === undefined) return <Loader />;
   return (
-    <div className="split">
-      <section className="spread">
-        <div className="eyebrow">For restaurants</div>
-        <h1>
-          Get people
-          <br />
-          <em>
-            talking about
-            <br />
-            your food.
-          </em>
-        </h1>
-        <p>Launch a campaign and reward diners for sharing video reviews.</p>
-        <div className="platter">
-          <img
-            src={dish}
-            alt="Jollof rice, grilled chicken and plantain"
-            fetchPriority="high"
-          />
-          <span className="stamp">
-            ACROSS
-            <br />
-            LAGOS
-          </span>
-        </div>
-      </section>
+    <div className="column">
       <article>
-        {saved ? (
-          <div role="status">
-            <div className="eyebrow">{saved.reference}</div>
-            <h2>Application received</h2>
-            <p>
-              Save this private sign-in key now. It’s shown once. Keep it
-              separate from diner codes.
-            </p>
-            <CopyCode value={saved.key} />
-            <p>Campaigns become available after your restaurant is approved.</p>
-            <a className="pill" href="/dashboard">
-              Restaurant dashboard ↗
-            </a>
-          </div>
+        <div className="eyebrow">FoodCentive for restaurants</div>
+        {!draft ? (
+          <>
+            <h1>Register your restaurant</h1>
+            <p>Use a business email connected to Google.</p>
+            <Form
+              submit={async (v) => {
+                const d = {
+                  restaurant: v.restaurant.trim(),
+                  email: v.email.trim().toLowerCase(),
+                };
+                if (!d.restaurant) throw Error("Enter a business name.");
+                sessionStorage.setItem("registration", JSON.stringify(d));
+                set(d);
+              }}
+            >
+              <label>
+                Business name
+                <input
+                  name="restaurant"
+                  autoComplete="organization"
+                  required
+                  maxLength={100}
+                />
+              </label>
+              <label>
+                Business email
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  defaultValue={user?.business ? user.email : ""}
+                  maxLength={160}
+                />
+              </label>
+              <button>Continue →</button>
+            </Form>
+          </>
         ) : (
-          <Form
-            submit={async (values) =>
-              setSaved(
-                await api<{ key: string; reference: string }>(
-                  "restaurants",
-                  values,
-                ),
-              )
-            }
-          >
-            <h2>Register your restaurant</h2>
-            <p>
-              Already registered? <a href="/dashboard">Sign in</a>
-            </p>
-            <label>
-              Restaurant name
-              <input
-                required
-                name="restaurant"
-                autoComplete="organization"
-                maxLength={100}
-                placeholder="Restaurant or branch name"
-              />
-            </label>
-            <div className="pair">
-              <label>
-                Location (neighbourhood)
-                <input
-                  required
-                  name="area"
-                  maxLength={80}
-                  placeholder="Epe, Ikeja, Lekki…"
-                />
-              </label>
-              <label>
-                Contact name
-                <input
-                  required
-                  name="contact"
-                  autoComplete="name"
-                  maxLength={80}
-                  placeholder="Owner or manager"
-                />
-              </label>
-            </div>
-            <label>
-              Phone number
-              <input
-                required
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                maxLength={24}
-                placeholder="0801 234 5678"
-              />
-            </label>
-            <label>
-              Email address
-              <input
-                required
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={160}
-                placeholder="you@restaurant.com"
-              />
-            </label>
-            <small>
-              By registering, you agree that FoodCentive can store these details
-              and contact you about your application.
-            </small>
-            <button>Register restaurant →</button>
-          </Form>
+          <>
+            <h1>{draft.restaurant}</h1>
+            {!user ? (
+              <>
+                <p>Verify {draft.email} with Google to start onboarding.</p>
+                <GoogleSignIn />
+              </>
+            ) : !user.business || user.email !== draft.email ? (
+              <>
+                <p>
+                  Use a business domain and sign in with the same address you
+                  entered.
+                </p>
+                <Form
+                  submit={async () => {
+                    await api("logout");
+                    location.reload();
+                  }}
+                >
+                  <button>Switch Google account</button>
+                </Form>
+              </>
+            ) : (
+              <>
+                <p>Verified · {user.email}</p>
+                <h2>Set up your location</h2>
+                <Form
+                  submit={async (v) => {
+                    await api("restaurants", { ...draft, ...v });
+                    reset();
+                    location.assign("/dashboard");
+                  }}
+                >
+                  <label>
+                    Neighbourhood in Lagos
+                    <input name="area" required maxLength={80} />
+                  </label>
+                  <label>
+                    Contact name
+                    <input
+                      name="contact"
+                      required
+                      defaultValue={user.name}
+                      maxLength={80}
+                    />
+                  </label>
+                  <label>
+                    Mobile number
+                    <input
+                      type="tel"
+                      name="phone"
+                      required
+                      placeholder="0801 234 5678"
+                    />
+                  </label>
+                  <button>Submit for approval</button>
+                </Form>
+              </>
+            )}
+            <button className="dismiss" onClick={reset}>
+              Edit business details
+            </button>
+          </>
         )}
       </article>
+      <a href="/dashboard">Already registered? Open dashboard →</a>
     </div>
   );
 }

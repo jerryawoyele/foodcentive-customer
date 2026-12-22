@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 export type Campaign = {
+  asset?: string;
   paused?: boolean;
   id: number;
   title: string;
@@ -22,6 +23,13 @@ export type Account = {
   restaurant: string;
   area: string;
   campaigns: Campaign[];
+  proofs: {
+    code: string;
+    purchased: string;
+    title: string;
+    start: string;
+    end: string;
+  }[];
   entries: Review[];
 };
 export async function api<T>(
@@ -152,5 +160,31 @@ export function Icon({ name }: { name: string }) {
     >
       <path d={paths[name]} />
     </svg>
+  );
+}
+
+export function Loader() {
+  return (
+    <div
+      id="loading"
+      role="status"
+      aria-label="Loading FoodCentive"
+      aria-live="polite"
+    >
+      <div className="loaderMark">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        >
+          <path d="M2 17h20M4 14a8 8 0 0 1 16 0ZM12 6V3m-2 0h4M6 20h12" />
+        </svg>
+      </div>
+      <strong>FoodCentive</strong>
+    </div>
   );
 }

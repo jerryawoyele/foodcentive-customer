@@ -4,6 +4,7 @@ delete process.env.VERCEL;
 process.env.DB_PATH = "memory://";
 const { server, db } = require("./server.cjs");
 const assert = require("node:assert/strict");
+server.keepAliveTimeout=60000;
 server.listen(0, "127.0.0.1", async () => {
   try {
     const url = "http://127.0.0.1:" + server.address().port + "/";
@@ -53,37 +54,47 @@ server.listen(0, "127.0.0.1", async () => {
       phone: "0801 234 5678",
       email: "sam@example.com",
     };
+    await call("restaurants", data, "", 400);
+    await google("someone@outlook.com");
+    assert.equal((await call("profile")).user.business, false);
+    await call(
+      "restaurants",
+      { ...data, email: "someone@outlook.com" },
+      "",
+      400,
+    );
+    await google(data.email);
+    const manager = cookie;
+    assert.equal((await call("profile")).user.business, true);
     for (const field in data)
       await call("restaurants", { ...data, [field]: "" }, "", 400);
-    const { reference, key } = await call("restaurants", data);
+    const { reference } = await call("restaurants", data);
     await call("restaurants", { ...data, phone: "+2348012345678" }, "", 400);
     const other = await call("restaurants", { ...data, area: "Ojo" });
     const start = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
     const campaign = { title: "Rice", terms: "Free drink", start, end: start };
-    await call("create", campaign, key, 400);
+    await call("create", { ...campaign, ref: reference }, "", 400);
     await google("admin@gmail.com");
     const adminCookie = cookie;
     const decide = (category, target, decision, previous, status = 200) =>
       call("admin", { category, target, decision, previous }, "", status);
     assert.equal((await call("admin")).restaurants.length, 2);
     await decide("restaurants", reference, "reject", 0);
-    await call("create", campaign, key, 400);
+    await call("create", { ...campaign, ref: reference }, "", 400);
     await decide("restaurants", reference, "approve", -1);
     await decide("restaurants", reference, "reject", 0, 400);
     await decide("restaurants", other.reference, "approve", 0);
-    const { id } = await call("create", campaign, key);
+    cookie = manager;
+    const { id } = await call("create", { ...campaign, ref: reference });
     assert.equal((await call("discover")).campaigns.length, 1);
+    cookie = adminCookie;
     await decide("campaigns", id, "pause", false);
     assert.equal((await call("discover")).campaigns.length, 0);
-    await call("issue", { id, receipt: "xx" }, key, 400);
+    await call("issue", { id, receipt: "xx" }, "", 400);
     await decide("campaigns", id, "resume", true);
     cookie = "";
-    const receipt = { id, receipt: "ABC" };
-    await call("issue", receipt, other.key, 400);
-    const { code } = await call("issue", receipt, key);
-    await call("issue", receipt, key, 400);
-    await call("verify", { code }, "", 401);
-    await call("submit", { code }, "", 401);
+    await call("join", { id }, "", 401);
+    await call("submit", { id }, "", 401);
     const like = { story: "sample-0", liked: true };
     await call("like", like, "", 401);
     assert.equal((await call("browse")).restaurants.length, 2);
@@ -96,10 +107,34 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal((await call("profile")).user, null);
     await google(diner);
     assert.deepEqual((await call("profile")).user.likes, ["sample-0"]);
-    await call("verify", { code: "bad" }, "", 400);
-    assert.equal((await call("verify", { code })).campaign.ref, reference);
+
+    const photo = "data:image/jpeg;base64,/9j/" + "A".repeat(140);
+    await call("join", { id, purchased: start }, "", 400);
+    await call("join", { id, purchased: "2020-01-01", photo }, "", 400);
+    await call("join", { id, purchased: start, photo });
+    await call("join", { id, purchased: start, photo }, "", 400);
+    const dinerCookie = cookie;
+    await call("dashboard", { ref: reference }, "", 400);
+    await call(
+      "submit",
+      { id, published: start, url: "https://www.instagram.com/reel/test/" },
+      "",
+      400,
+    );
+    cookie = manager;
+    const { code } = (await call("dashboard", { ref: reference })).proofs[0];
+    assert.equal((await call("proof", { ref: reference, code })).photo, photo);
+    await call(
+      "proof-review",
+      { ref: other.reference, code, status: "Approved" },
+      "",
+      400,
+    );
+    await call("proof-review", { ref: reference, code, status: "Approved" });
+    cookie = dinerCookie;
+    await call("proof", { ref: reference, code }, "", 400);
     const entry = {
-      code,
+      id,
       url: "https://www.instagram.com/reel/test/",
       email: data.email,
       published: start,
@@ -108,20 +143,15 @@ server.listen(0, "127.0.0.1", async () => {
     await call("submit", { ...entry, url: "https://example.com" }, "", 400);
     await call("submit", entry);
     await call("submit", entry, "", 400);
-    const second = await call("issue", { id, receipt: "xyz" }, key);
-    await call(
-      "submit",
-      { ...entry, ...second, url: entry.url + "?share=2" },
-      "",
-      400,
-    );
+
+    cookie = manager;
     const review = {
-      id: (await call("dashboard", {}, key)).entries[0].id,
+      id: (await call("dashboard", { ref: reference })).entries[0].id,
       status: "Approved",
     };
-    await call("review", review, other.key, 400);
-    await call("review", review, key);
-    assert.equal((await call("status", { code })).status, "Approved");
+    await call("review", { ...review, ref: other.reference }, "", 400);
+    await call("review", { ...review, ref: reference });
+    cookie = dinerCookie;
     assert.equal((await call("browse")).stories.length, 1);
     assert.equal((await call("profile")).user.entries[0].status, "Approved");
     await call("logout");
@@ -138,11 +168,35 @@ server.listen(0, "127.0.0.1", async () => {
     await decide("customers", customerId, "restore", true);
     await decide("customers", snapshot.actor, "suspend", false, 400);
     assert.equal((await call("admin")).events.length, 9);
+
+    const { id: social } = await call("social", {
+      ...campaign,
+      asset: "https://example.com/kit",
+    });
     await google("second@example.com");
+    await call(
+      "social",
+      { ...campaign, asset: "https://example.com/kit" },
+      "",
+      400,
+    );
+    await call("join", { id: social });
+    await call("submit", {
+      ...entry,
+      id: social,
+      url: "https://www.instagram.com/reel/social/",
+    });
+    assert.equal(
+      (await call("profile")).user.entries[0].restaurant,
+      "FoodCentive",
+    );
+    cookie = adminCookie;
+    assert.equal((await call("admin")).videos.length, 2);
+    await google("third@example.com");
     await call("status", { code }, "", 400);
     assert.equal((await call("profile")).user.entries.length, 0);
     await db.exec("UPDATE campaigns SET \"end\"='2020-01-01'");
-    await call("verify", second, "", 400);
+    await call("join", { id: social }, "", 400);
     assert.equal((await call("discover")).campaigns.length, 0);
     for (const file of ["restaurants.sqlite", "server.cjs"])
       assert.equal((await fetch(url + file)).status, 404);
