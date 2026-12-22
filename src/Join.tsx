@@ -23,21 +23,21 @@ export default function Join() {
       .includes(query.trim().toLowerCase()),
   );
   return (
-    <div className="column">
+    <div className="column campaigns">
       <section className="banner">
-        <div className="eyebrow">FoodCentive · Lagos</div>
+        <div className="eyebrow">Lagos · Campaigns</div>
         <h1>
           Share your <em>food story.</em>
         </h1>
-        <p>
-          Ask for a code after paying at the restaurant. Publish your video and
-          submit its link during the campaign.
-        </p>
+        <ol className="steps">
+          <li>Ask for a code after paying at the restaurant.</li>
+          <li>Publish your video during the campaign.</li>
+          <li>Submit your code and video link here.</li>
+        </ol>
+        {!user && <button onClick={prompt}>Join a campaign →</button>}
       </section>
-      <article id="join">
-        {!user ? (
-          <button onClick={prompt}>Join a campaign</button>
-        ) : (
+      {user && (
+        <article id="join">
           <>
             {purchase ? (
               <Form
@@ -123,15 +123,15 @@ export default function Join() {
             )}
             {message && <p role="status">{message}</p>}
           </>
-        )}
-      </article>
+        </article>
+      )}
       <h2>Active campaigns</h2>
       <div className="search">
         <Icon name="Search" />
         <input
           type="search"
           aria-label="Search campaigns"
-          placeholder="Search by restaurant, area or campaign"
+          placeholder="Campaign, area or restaurant"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -146,7 +146,8 @@ export default function Join() {
         <p className="empty">
           {query
             ? "No matching campaigns."
-            : "No active campaigns in Lagos yet. Check back when a restaurant launches one."}
+            : "No active campaigns in Lagos yet."}
+          {!query && <a href="/discover">Explore restaurants →</a>}
         </p>
       ) : (
         matches.map((c) => (

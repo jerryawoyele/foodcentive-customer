@@ -84,6 +84,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
               loop
               preload="none"
               poster={photo(s)}
+              onTimeUpdate={(e) => {
+                const v = e.currentTarget;
+                if (v.duration)
+                  v.parentElement?.style.setProperty(
+                    "--played",
+                    String(v.currentTime / v.duration),
+                  );
+              }}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
             />
@@ -101,6 +109,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
             {!playing && active ? "▶" : ""}
           </button>
           <span className="sample">Sample story</span>
+          <span className="timeline" aria-hidden="true" />
         </>
       )}
       <div className="reelbar">
@@ -289,15 +298,20 @@ export default function Browse({ discover }: { discover: boolean }) {
         </section>
       ) : (
         <>
-          <div className="search">
-            <Icon name="Search" />
-            <input
-              type="search"
-              aria-label="Search meals or restaurants"
-              placeholder="Search meals or restaurants"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="discovery-top">
+            <h1>
+              Discover <em>Lagos</em>
+            </h1>
+            <div className="search">
+              <Icon name="Search" />
+              <input
+                type="search"
+                aria-label="Search meals or restaurants"
+                placeholder="Meals or restaurants"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
           <div className="chips">
             {categories.map((c, i) => (
@@ -310,28 +324,50 @@ export default function Browse({ discover }: { discover: boolean }) {
               </button>
             ))}
           </div>
-          <h2>Restaurants in Lagos</h2>
+          <h2>
+            Restaurants <span className="count">{restaurants.length}</span>
+          </h2>
           <div className="shops">
             {restaurants.map((s) => (
               <a key={s.ref} href={storeLink(s)}>
-                <b>
-                  {s.restaurant
-                    .split(" ")
-                    .map((x) => x[0])
-                    .join("")
-                    .slice(0, 2)}
-                </b>
+                {s.ref.startsWith("sample-") ? (
+                  <img
+                    loading="lazy"
+                    src={images["../dish" + s.ref.slice(7) + ".jpg"]}
+                    alt=""
+                  />
+                ) : (
+                  <b>
+                    {s.restaurant
+                      .split(" ")
+                      .map((x) => x[0])
+                      .join("")
+                      .slice(0, 2)}
+                  </b>
+                )}
                 <span>
                   {s.restaurant}
                   <small>
                     {s.ref.startsWith("sample-") ? "Sample restaurant" : s.area}
                   </small>
                 </span>
-                ↗
+                <Icon name="Arrow" />
               </a>
             ))}
           </div>
-          {!restaurants.length && <p>No restaurants match your search.</p>}
+          {!restaurants.length && (
+            <div className="empty">
+              No restaurants match your search.{" "}
+              <button
+                onClick={() => {
+                  setSearch("");
+                  setCategory(0);
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
         </>
       )}
       <div className="sort">

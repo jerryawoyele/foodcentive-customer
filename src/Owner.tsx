@@ -1,3 +1,4 @@
+import { Icon } from "./ui";
 import { useState } from "react";
 import {
   api,
@@ -57,9 +58,12 @@ export default function Owner() {
   }
   if (!session)
     return (
-      <div className="column">
+      <div className="column account owner-login">
         <article className="signin">
           <Form submit={({ key }) => load(key.trim())}>
+            <span className="badge-icon">
+              <Icon name="Key" />
+            </span>
             <div className="eyebrow">Restaurant dashboard</div>
             <h1>
               Welcome <em>back.</em>
@@ -98,41 +102,48 @@ export default function Owner() {
         </article>
       ) : (
         <>
-          <article>
-            <Form
-              submit={async (values) => {
-                await api("create", values, token);
-                await load(token);
-              }}
-            >
-              <h2>Create campaign</h2>
-              <p>Both dates are included, in Lagos time.</p>
-              <label>
-                Campaign title
-                <input name="title" maxLength={80} required />
-              </label>
-              <label>
-                Reward and eligibility rules
-                <textarea name="terms" maxLength={500} required />
-              </label>
-              <div className="pair">
+          <article className="create-panel">
+            <details open={!d.campaigns.length}>
+              <summary>Create campaign</summary>
+              <Form
+                submit={async (values) => {
+                  await api("create", values, token);
+                  await load(token);
+                }}
+              >
+                <p>Both dates are included, in Lagos time.</p>
                 <label>
-                  Start
-                  <input type="date" name="start" required />
+                  Campaign title
+                  <input name="title" maxLength={80} required />
                 </label>
                 <label>
-                  End
-                  <input type="date" name="end" required />
+                  Reward and eligibility rules
+                  <textarea name="terms" maxLength={500} required />
                 </label>
-              </div>
-              <button>Publish campaign</button>
-            </Form>
+                <div className="pair">
+                  <label>
+                    Start
+                    <input type="date" name="start" required />
+                  </label>
+                  <label>
+                    End
+                    <input type="date" name="end" required />
+                  </label>
+                </div>
+                <button>Publish campaign</button>
+              </Form>
+            </details>
           </article>
           <h2>Campaigns ({d.campaigns.length})</h2>
           {d.campaigns.map((c) => (
             <Issue item={c} token={token} key={c.id} />
           ))}
           <h2>Video entries ({d.entries.length})</h2>
+          {!d.entries.length && (
+            <p className="empty">
+              New submissions will appear here for review.
+            </p>
+          )}
           <p>
             Confirm the creator, restaurant and original publication date before
             approving.

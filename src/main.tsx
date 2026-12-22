@@ -15,6 +15,7 @@ import { useEffect, useRef } from "react";
 import { Customer, Profile, type User } from "./Customer";
 import Browse from "./Browse";
 import "./customer.css";
+import "./interface.css";
 const Register = lazy(() => import("./Register"));
 const restaurant = ["/restaurant", "/dashboard"].includes(route);
 const links = restaurant
@@ -91,11 +92,6 @@ function App() {
             </a>
           ))}
         </nav>
-        {restaurant && (
-          <a className="switch" href="/">
-            Customer ↗
-          </a>
-        )}
       </header>
       <main
         className={
@@ -104,6 +100,14 @@ function App() {
             : ""
         }
       >
+        {restaurant && (
+          <div className="return-row">
+            <a href="/">
+              <Icon name="Back" /> Back to Trending
+            </a>
+            <span>Restaurant mode</span>
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
         <Suspense fallback={<p>Loading…</p>}>
           {route === "/restaurant" ? (
@@ -120,6 +124,9 @@ function App() {
         </Suspense>
       </main>
       <dialog aria-labelledby="prompt-title" ref={modal}>
+        <span className="badge-icon">
+          <Icon name="Profile" />
+        </span>
         <h2 id="prompt-title">Sign in to continue</h2>
         <p>
           Like videos and join restaurant campaigns with a customer account.

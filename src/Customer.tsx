@@ -39,7 +39,7 @@ function ManageRestaurant() {
     <a className="manage" href="/restaurant">
       <Icon name="Register" />
       <span>Manage Restaurant</span>
-      <span aria-hidden="true">↗</span>
+      <Icon name="Arrow" />
     </a>
   );
 }
@@ -93,9 +93,15 @@ export function Profile() {
     <div className="column account">
       <ManageRestaurant />
       <article className="signin">
-        <div className="eyebrow">Customer profile</div>
+        <span className="badge-icon">
+          <Icon name="Profile" />
+        </span>
         <h1>{signup ? "Create an account" : "Welcome back"}</h1>
-        <p>Sign in to save videos and track your campaigns.</p>
+        <p>
+          {signup
+            ? "Save your favourite videos and join campaigns across Lagos."
+            : "Sign in to save videos and track your campaigns."}
+        </p>
         <Form
           key={String(signup)}
           submit={async (values) => {
