@@ -94,6 +94,12 @@ async function customerApi(route, data, req, res) {
     return { clientId, nonce: hash(nonce) };
   }
   if (route === "admin") return adminApi(me, data, res);
+  if (
+    route === "email-start" &&
+    data.restaurant &&
+    !business({ email: clean(data.email, 160).toLowerCase() })
+  )
+    return invalid("Use a business email with your restaurant’s own domain.");
   if (route === "email-start")
     return require("./email.cjs").requestCode(data, req, res);
   if (route === "google" || route === "email-confirm") {
@@ -204,6 +210,20 @@ async function customerApi(route, data, req, res) {
 async function api(route, data, key, me) {
   const now = new Date(),
     today = new Date(+now + 3600000).toISOString().slice(0, 10);
+
+  if (route === "claim" && business(me) && key) {
+    const linked = await one(
+      "UPDATE owners SET manager=$1,digest=NULL FROM applications WHERE manager IS NULL AND reference=ref AND lower(applications.email)=$2 AND digest=$3 RETURNING ref",
+      me.id,
+      me.email,
+      hash(key),
+    );
+    return (
+      linked || invalid("Use your registered business email and original key.")
+    );
+  }
+  if (route === "stores" && !business(me))
+    return invalid("Use a business email.");
   if (route === "stores")
     return {
       stores: await many(
@@ -213,7 +233,7 @@ async function api(route, data, key, me) {
     };
   if (route === "restaurants") {
     if (!business(me) || me.email !== clean(data.email, 160).toLowerCase())
-      return invalid("Sign in with the matching business Google account.");
+      return invalid("Sign in with the matching business account.");
     return register(data, me.id);
   }
   const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
@@ -315,13 +335,14 @@ async function api(route, data, key, me) {
     );
   }
   const social = route === "social" && isAdmin(me);
+  if (!social && !business(me))
+    return invalid("Sign in with your business account.");
   const owner = social
     ? { ref: null, approved: 1 }
     : await one(
-        "SELECT ref,approved FROM owners WHERE (manager=$1 AND ref=$2) OR (manager IS NULL AND digest=$3)",
+        "SELECT ref,approved FROM owners WHERE manager=$1 AND ref=$2",
         me?.id || null,
         data.ref || "",
-        hash(key),
       );
   if (!owner) return invalid("Sign in to the restaurant account.");
   const { ref, approved } = owner;
@@ -566,6 +587,7 @@ const server = createServer(async (req, res) => {
       "campaigns",
       "admin",
       "dashboard",
+      "restaurant-campaigns",
       "explore.html",
     ].includes(file);
     if (

@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import { Creator, Proof } from "./CampaignTools";
 import { Loader } from "./ui";
 import { useState, useEffect, useContext, useRef } from "react";
@@ -324,19 +325,15 @@ export default function Admin() {
             }}
           />
         </div>
-        <select
-          aria-label="Filter by status"
+        <Choice
+          label="Filter by status"
           value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
+          choose={(v) => {
+            setFilter(v);
             setPage(0);
           }}
-        >
-          <option value="All">All statuses</option>
-          {options.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
+          options={[["All", "All statuses"], ...options.map((o) => [o, o])]}
+        />{" "}
       </div>
       {data && !matches.length && (
         <p className="empty">

@@ -224,7 +224,13 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal((await call("discover")).campaigns.length, 0);
     const nativeFetch = global.fetch;
     delete process.env.RESEND_API_KEY;
-    const email = "new@inbox.test";
+    const email = "new@emberkitchen.test";
+    await call(
+      "email-start",
+      { restaurant: true, email: "someone@gmail.com" },
+      "",
+      400,
+    );
     await call("email-start", { email }, "", 400);
     process.env.RESEND_API_KEY = "test";
     process.env.EMAIL_FROM = "test@example.com";
@@ -247,6 +253,8 @@ server.listen(0, "127.0.0.1", async () => {
     );
     await call("email-confirm", { code: otp });
     assert.equal((await call("profile")).user.email, email);
+    assert.equal((await call("stores")).stores.length, 0);await call("restaurants",{...data,email});assert.equal((await call("stores")).stores.length,1);
+    await call("dashboard", { ref: reference }, "", 400);
     cookie = challenge;
     await call("email-confirm", { code: otp }, "", 400);
     await call("email-start", { email: "admin@gmail.com" });
@@ -283,6 +291,7 @@ server.listen(0, "127.0.0.1", async () => {
       "campaigns",
       "admin",
       "dashboard",
+      "restaurant-campaigns",
       "manifest.webmanifest",
     ])
       assert.equal((await fetch(url + file)).status, 200);

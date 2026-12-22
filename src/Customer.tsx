@@ -48,7 +48,7 @@ export function Heart({ story }: { story: string }) {
 }
 function ManageRestaurant() {
   return (
-    <a className="manage" href="/dashboard">
+    <a className="manage" href="/restaurant">
       <Icon name="Register" />
       <span>Manage Restaurants</span>
       <Icon name="Arrow" />

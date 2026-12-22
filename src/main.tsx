@@ -18,12 +18,18 @@ import { Customer, Profile, type User } from "./Customer";
 import Browse from "./Browse";
 import "./customer.css";
 import "./interface.css";
+import "./refresh.css";
 const Register = lazy(() => import("./Register"));
-const restaurant = ["/restaurant", "/dashboard"].includes(route);
+const restaurant = [
+  "/restaurant",
+  "/restaurant-campaigns",
+  "/dashboard",
+].includes(route);
 const links = restaurant
   ? [
-      ["/restaurant", "Register"],
       ["/dashboard", "Dashboard"],
+      ["/restaurant-campaigns", "Campaigns"],
+      ["/restaurant", "Profile"],
     ]
   : [
       ["/", "Trending"],
@@ -47,6 +53,10 @@ function App() {
   useEffect(() => {
     api<{ user: User | null; offline?: boolean }>("profile")
       .then((r) => {
+        if (restaurant && route !== "/restaurant" && !r.user?.business) {
+          location.replace("/restaurant");
+          return;
+        }
         setUser(r.user);
         if (r.offline)
           setError(
@@ -54,7 +64,7 @@ function App() {
           );
       })
       .catch(() => {
-        setUser(null);
+        if(restaurant&&route!=="/restaurant"){location.replace("/restaurant");return}setUser(null);
         setError("Unable to load your account. Refresh to try again.");
       });
   }, []);
@@ -129,7 +139,7 @@ function App() {
             <Admin />
           ) : route === "/restaurant" ? (
             <Register />
-          ) : route === "/dashboard" ? (
+          ) : restaurant ? (
             <Owner />
           ) : route === "/campaigns" ? (
             <Join />

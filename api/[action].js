@@ -15,6 +15,7 @@ const actions = new Set([
   "proof",
   "proof-review",
   "stores",
+  "claim",
   "social",
   "submit",
   "status",

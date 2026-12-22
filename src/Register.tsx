@@ -1,3 +1,4 @@
+import EmailSignIn from "./EmailSignIn";
 import { useContext, useState } from "react";
 import { Customer } from "./Customer";
 import GoogleSignIn from "./GoogleSignIn";
@@ -12,14 +13,62 @@ export default function Register() {
     set(null);
   }
   if (user === undefined) return <Loader />;
+
+  const logout = (
+    <Form
+      submit={async () => {
+        await api("logout");
+        reset();
+        location.reload();
+      }}
+    >
+      <button className="dismiss">
+        {user?.business ? "Sign out" : "Switch account"}
+      </button>
+    </Form>
+  );
+  if (!user?.business)
+    return (
+      <div className="column account">
+        <article className="google-profile">
+          <div className="eyebrow">Restaurant profile</div>
+          <h1>Manage your restaurant</h1>
+          {user ? (
+            <>
+              <p>
+                {user.email} is a personal account. Switch to a business email
+                to manage locations and campaigns.
+              </p>
+              {logout}
+            </>
+          ) : (
+            <>
+              <p>
+                Sign in or create an account with your restaurant’s business
+                email. Use Google or get a one-time code.
+              </p>
+              <GoogleSignIn />
+              <EmailSignIn business />
+            </>
+          )}
+        </article>
+      </div>
+    );
   return (
     <div className="column">
-      <article>
-        <div className="eyebrow">FoodCentive for restaurants</div>
+      <section className="banner">
+        <div className="eyebrow">Restaurant profile</div>
+        <h1>{user.name}</h1>
+        <p>{user.email}</p>
+        <a className="jump-link" href="/dashboard">
+          Open dashboard →
+        </a>
+      </section>
+      <details className="creator" open={!!draft}>
+        <summary>Register a restaurant</summary>
         {!draft ? (
           <>
-            <h1>Register your restaurant</h1>
-            <p>Use a business email connected to Google.</p>
+            <p>Your verified email will manage this location.</p>
             <Form
               submit={async (v) => {
                 const d = {
@@ -46,7 +95,8 @@ export default function Register() {
                   name="email"
                   type="email"
                   required
-                  defaultValue={user?.business ? user.email : ""}
+                  readOnly
+                  value={user.email}
                   maxLength={160}
                 />
               </label>
@@ -56,28 +106,13 @@ export default function Register() {
         ) : (
           <>
             <h1>{draft.restaurant}</h1>
-            {!user ? (
-              <>
-                <p>Verify {draft.email} with Google to start onboarding.</p>
-                <GoogleSignIn />
-              </>
-            ) : !user.business || user.email !== draft.email ? (
-              <>
-                <p>
-                  Use a business domain and sign in with the same address you
-                  entered.
-                </p>
-                <Form
-                  submit={async () => {
-                    await api("logout");
-                    location.reload();
-                  }}
-                >
-                  <button>Switch Google account</button>
-                </Form>
-              </>
+            {user.email !== draft.email ? (
+              <p>
+                These details belong to another account. Edit them to continue.
+              </p>
             ) : (
               <>
+                {" "}
                 <p>Verified · {user.email}</p>
                 <h2>Set up your location</h2>
                 <Form
@@ -118,8 +153,24 @@ export default function Register() {
             </button>
           </>
         )}
-      </article>
-      <a href="/dashboard">Already registered? Open dashboard →</a>
+      </details>
+      <details className="creator">
+        <summary>Link an existing restaurant</summary>
+        <p>Use the original key for a restaurant registered with this email.</p>
+        <Form
+          submit={async (v) => {
+            await api("claim", {}, v.key);
+            location.assign("/dashboard");
+          }}
+        >
+          <label>
+            Restaurant key
+            <input name="key" type="password" required />
+          </label>
+          <button>Link restaurant</button>
+        </Form>
+      </details>
+      {logout}
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import { Form, api } from "./ui";
-export default function EmailSignIn() {
+export default function EmailSignIn({
+  business = false,
+}: {
+  business?: boolean;
+}) {
   const [email, set] = useState(""),
     [wait, tick] = useState(0),
     [message, say] = useState("");
@@ -11,7 +15,7 @@ export default function EmailSignIn() {
     }
   }, [wait]);
   async function send(address: string) {
-    await api("email-start", { email: address });
+    await api("email-start", { email: address, restaurant: business });
     set(address);
     tick(60);
     say("");
@@ -22,14 +26,16 @@ export default function EmailSignIn() {
       {!email ? (
         <Form key="email" submit={(v) => send(v.email.trim())}>
           <label>
-            Email address
+            {business ? "Business email" : "Email address"}
             <input
               name="email"
               type="email"
               autoComplete="email"
               maxLength={160}
               required
-              placeholder="you@example.com"
+              placeholder={
+                business ? "you@yourrestaurant.com" : "you@example.com"
+              }
             />
           </label>
           <button>Continue with email</button>

@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import { Loader } from "./ui";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Customer, Heart } from "./Customer";
@@ -412,14 +413,30 @@ export default function Browse({ discover }: { discover: boolean }) {
   return (
     <div className="directory">
       {store ? (
-        <section className="banner">
-          <a href="/discover">← All restaurants</a>
-          <h1>{store.restaurant}</h1>
-          <p>
-            {store.area}
-            {store.ref.startsWith("sample-") ? " · Sample restaurant" : ""}
-          </p>
-          <a href="/campaigns">Browse campaigns ↗</a>
+        <section className="venue-card">
+          <div>
+            <a className="back-link" href="/discover">
+              <Icon name="Back" /> All restaurants
+            </a>
+            <h1>{store.restaurant}</h1>
+            <p>
+              <Icon name="Pin" />
+              {store.area}
+              {store.ref.startsWith("sample-") && (
+                <small>Sample restaurant</small>
+              )}
+            </p>
+            <a className="jump-link" href="/campaigns">
+              Browse campaigns <Icon name="Arrow" />
+            </a>
+          </div>
+          {meals[0] && !meals[0].url ? (
+            <img src={photo(meals[0])} alt={meals[0].title} />
+          ) : (
+            <span className="venue-logo">
+              <Icon name="Register" />
+            </span>
+          )}
         </section>
       ) : (
         <>
@@ -496,15 +513,16 @@ export default function Browse({ discover }: { discover: boolean }) {
       )}
       <div className="sort">
         <h2>{store ? "Video reviews" : "Popular foods"}</h2>
-        <select
-          aria-label="Sort meals"
+        <Choice
+          label="Sort meals"
           value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          <option value="">Trending</option>
-          <option value="price">Lowest price</option>
-          <option value="name">A–Z</option>
-        </select>
+          choose={setSort}
+          options={[
+            ["", "Trending"],
+            ["price", "Lowest price"],
+            ["name", "A–Z"],
+          ]}
+        />
       </div>
       <div className="foods">
         {meals.map((s) => (
