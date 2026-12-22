@@ -28,13 +28,15 @@ export async function api<T>(
   data: object = {},
   key?: string,
 ): Promise<T> {
+  const isPublic = action === "browse" || action === "discover";
   const response = await fetch("/api/" + action, {
-    method: "POST",
+    method: isPublic ? "GET" : "POST",
+    credentials: isPublic ? "omit" : "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(key ? { Authorization: key } : {}),
     },
-    body: JSON.stringify(data),
+    body: isPublic ? undefined : JSON.stringify(data),
     signal: AbortSignal.timeout(15000),
   });
   const result = await response.json().catch(() => null);

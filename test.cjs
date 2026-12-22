@@ -1,4 +1,7 @@
-process.env.DB_PATH = ":memory:";
+delete process.env.DATABASE_URL;
+delete process.env.POSTGRES_URL;
+delete process.env.VERCEL;
+process.env.DB_PATH = "memory://";
 const { server, db } = require("./server.cjs");
 const assert = require("node:assert/strict");
 server.listen(0, "127.0.0.1", async () => {
@@ -36,7 +39,7 @@ server.listen(0, "127.0.0.1", async () => {
     const start = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
     const campaign = { title: "Rice", terms: "Free drink", start, end: start };
     await call("create", campaign, key, 400);
-    db.exec("UPDATE owners SET approved=1");
+    await db.exec("UPDATE owners SET approved=1");
     const { id } = await call("create", campaign, key);
     assert.equal((await call("discover")).campaigns.length, 1);
     const receipt = { id, receipt: "ABC" };
@@ -91,7 +94,7 @@ server.listen(0, "127.0.0.1", async () => {
     await call("signup", { ...credentials, email: "second@example.com" });
     await call("status", { code }, "", 400);
     assert.equal((await call("profile")).user.entries.length, 0);
-    db.exec("UPDATE campaigns SET end='2020-01-01'");
+    await db.exec("UPDATE campaigns SET \"end\"='2020-01-01'");
     await call("verify", second, "", 400);
     assert.equal((await call("discover")).campaigns.length, 0);
     for (const file of ["restaurants.sqlite", "server.cjs"])
@@ -132,5 +135,6 @@ server.listen(0, "127.0.0.1", async () => {
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();
+    await db.close();
   }
 });

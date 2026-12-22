@@ -1,3 +1,8 @@
 *
 !server.cjs
+!database.cjs
+!migrate.cjs
+!schema.sql
+!package.json
+!package-lock.json
 !Dockerfile

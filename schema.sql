@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS applications (
+ reference TEXT PRIMARY KEY, restaurant TEXT NOT NULL, area TEXT NOT NULL, contact TEXT NOT NULL,
+ phone TEXT NOT NULL, email TEXT NOT NULL, submitted TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+ UNIQUE(restaurant,area,phone,email)
+);
+CREATE TABLE IF NOT EXISTS owners(ref TEXT PRIMARY KEY REFERENCES applications(reference), digest TEXT UNIQUE, approved INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS customers(id SERIAL PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,verifier BYTEA);
+CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,customer INTEGER REFERENCES customers(id),expires BIGINT);
+CREATE TABLE IF NOT EXISTS likes(customer INTEGER REFERENCES customers(id),story TEXT,PRIMARY KEY(customer,story));
+CREATE TABLE IF NOT EXISTS campaigns(id SERIAL PRIMARY KEY, ref TEXT REFERENCES owners(ref), title TEXT, terms TEXT, start TEXT, "end" TEXT);
+CREATE TABLE IF NOT EXISTS receipts(code TEXT PRIMARY KEY, campaign INTEGER REFERENCES campaigns(id), receipt TEXT, issued TEXT, owner_ref TEXT REFERENCES owners(ref), UNIQUE(owner_ref,receipt));
+CREATE TABLE IF NOT EXISTS entries(id SERIAL PRIMARY KEY, code TEXT UNIQUE REFERENCES receipts(code), url TEXT UNIQUE, email TEXT, published TEXT, status TEXT DEFAULT 'Pending', created TEXT, customer INTEGER REFERENCES customers(id));
+CREATE INDEX IF NOT EXISTS likes_story ON likes(story);
+CREATE INDEX IF NOT EXISTS campaigns_ref ON campaigns(ref);
+CREATE INDEX IF NOT EXISTS receipts_campaign ON receipts(campaign);
+CREATE INDEX IF NOT EXISTS entries_customer ON entries(customer);
+CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);

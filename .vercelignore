@@ -1,6 +1,6 @@
-*.cjs
+test.cjs
+vercel-test.cjs
 README.md
-FoodCentive-Customer.html
-
 *.sqlite*
+.pgdata
 .env*

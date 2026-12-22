@@ -1,28 +1,11 @@
 const { createServer } = require("node:http");
-const { DatabaseSync } = require("node:sqlite");
+const { db, ready, one, many, run } = require("./database.cjs");
 const { randomUUID } = require("node:crypto");
 const { createReadStream, statSync } = require("node:fs");
 const path = require("node:path");
-const db = new DatabaseSync(
-  process.env.DB_PATH || path.join(__dirname, "restaurants.sqlite"),
-);
-db.exec(`CREATE TABLE IF NOT EXISTS applications (
- reference TEXT PRIMARY KEY, restaurant TEXT, area TEXT, contact TEXT,
- phone TEXT, email TEXT, submitted TEXT DEFAULT CURRENT_TIMESTAMP,
- UNIQUE(restaurant,area,phone,email)
-)`);
 const { createHash, randomBytes } = require("node:crypto");
 const secret = () => randomBytes(24).toString("base64url");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
-const run = (sql, ...args) => db.prepare(sql).run(...args);
-const one = (sql, ...args) => db.prepare(sql).get(...args);
-const many = (sql, ...args) => db.prepare(sql).all(...args);
-db.exec(`
-CREATE TABLE IF NOT EXISTS owners(ref TEXT PRIMARY KEY, digest TEXT UNIQUE, approved INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS campaigns(id INTEGER PRIMARY KEY, ref TEXT REFERENCES owners(ref), title TEXT, terms TEXT, start TEXT, end TEXT);
-CREATE TABLE IF NOT EXISTS receipts(code TEXT PRIMARY KEY, campaign INTEGER REFERENCES campaigns(id), receipt TEXT, issued TEXT, UNIQUE(campaign,receipt));
-CREATE TABLE IF NOT EXISTS entries(id INTEGER PRIMARY KEY, code TEXT UNIQUE REFERENCES receipts(code), url TEXT UNIQUE, email TEXT, published TEXT, status TEXT DEFAULT 'Pending', created TEXT);
-`);
 const invalid = (error) => ({ error });
 const clean = (s, max) =>
   typeof s === "string" && s.trim().length <= max ? s.trim() : "";
@@ -57,25 +40,19 @@ function validDay(day) {
 }
 const { scrypt, timingSafeEqual } = require("node:crypto");
 const derive = require("node:util").promisify(scrypt);
-db.exec(`
-CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,verifier BLOB);
-CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,customer INTEGER REFERENCES customers(id),expires INTEGER);
-CREATE TABLE IF NOT EXISTS likes(customer INTEGER REFERENCES customers(id),story TEXT,PRIMARY KEY(customer,story));
-`);
-if (!many("PRAGMA table_info(entries)").some((c) => c.name === "customer"))
-  db.exec(
-    "ALTER TABLE entries ADD COLUMN customer INTEGER REFERENCES customers(id)",
-  );
 const attempts = new Map();
 async function customerApi(route, data, req, res) {
   const token =
     /(?:^|;\s*)fc_session=([\w-]+)/.exec(req.headers.cookie || "")?.[1] || "";
   const digest = hash(token);
-  const me = one(
-    "SELECT id,name,email FROM customers JOIN sessions ON customer=id WHERE digest=? AND expires>?",
-    digest,
-    Date.now(),
-  );
+  const me =
+    !token || ["browse", "discover"].includes(route)
+      ? undefined
+      : await one(
+          "SELECT id,name,email FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2",
+          digest,
+          Date.now(),
+        );
   function cookie(value, age) {
     res.setHeader(
       "Set-Cookie",
@@ -83,7 +60,7 @@ async function customerApi(route, data, req, res) {
         value +
         "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" +
         age +
-        (req.socket.encrypted ||
+        (req.socket?.encrypted ||
         process.env.NODE_ENV === "production" ||
         req.headers["x-forwarded-proto"] === "https"
           ? "; Secure"
@@ -91,12 +68,15 @@ async function customerApi(route, data, req, res) {
     );
   }
   if (route === "logout") {
-    run("DELETE FROM sessions WHERE digest=?", digest);
+    await run("DELETE FROM sessions WHERE digest=$1", digest);
     cookie("", 0);
     return {};
   }
   if (route === "signup" || route === "login") {
-    const ip = req.socket.remoteAddress;
+    const ip =
+      req.headers["x-vercel-forwarded-for"] && process.env.VERCEL
+        ? req.headers["x-vercel-forwarded-for"]
+        : req.socket?.remoteAddress;
     const now = Date.now();
     for (const [address, a] of attempts)
       if (a.until <= now) attempts.delete(address);
@@ -115,14 +95,14 @@ async function customerApi(route, data, req, res) {
       return invalid(
         "Enter a valid email and a password of 10–128 characters.",
       );
-    const existing = one("SELECT * FROM customers WHERE email=?", email);
+    const existing = await one("SELECT * FROM customers WHERE email=$1", email);
     const salt = existing?.salt || secret();
     const verifier = await derive(data.password, salt, 64);
     let id = existing?.id;
     if (route === "signup") {
       if (!name) return invalid("Enter your name.");
-      const row = run(
-        "INSERT OR IGNORE INTO customers(email,name,salt,verifier) VALUES(?,?,?,?)",
+      const row = await run(
+        "INSERT INTO customers(email,name,salt,verifier) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",
         email,
         name,
         salt,
@@ -130,12 +110,21 @@ async function customerApi(route, data, req, res) {
       );
       if (!row.changes)
         return invalid("Email already registered. Please sign in.");
-      id = row.lastInsertRowid;
+      id = row.rows[0].id;
     } else if (!existing || !timingSafeEqual(verifier, existing.verifier))
       return invalid("Check your email and password.");
     const next = secret();
-    run("DELETE FROM sessions WHERE expires<=? OR digest=?", now, digest);
-    run("INSERT INTO sessions VALUES(?,?,?)", hash(next), id, now + 604800000);
+    await run(
+      "DELETE FROM sessions WHERE expires<=$1 OR digest=$2",
+      now,
+      digest,
+    );
+    await run(
+      "INSERT INTO sessions VALUES($1,$2,$3)",
+      hash(next),
+      id,
+      now + 604800000,
+    );
     cookie(next, 604800);
     return { signedIn: true };
   }
@@ -144,11 +133,11 @@ async function customerApi(route, data, req, res) {
       user: me
         ? {
             ...me,
-            likes: many("SELECT story FROM likes WHERE customer=?", me.id).map(
-              (r) => r.story,
-            ),
-            entries: many(
-              "SELECT title,restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref WHERE e.customer=? ORDER BY e.id DESC",
+            likes: (
+              await many("SELECT story FROM likes WHERE customer=$1", me.id)
+            ).map((r) => r.story),
+            entries: await many(
+              "SELECT title,restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
               me.id,
             ),
           }
@@ -156,10 +145,10 @@ async function customerApi(route, data, req, res) {
     };
   if (route === "browse")
     return {
-      restaurants: many(
+      restaurants: await many(
         "SELECT reference AS ref,restaurant,area FROM applications JOIN owners ON reference=ref WHERE approved=1 ORDER BY restaurant",
       ),
-      stories: many(
+      stories: await many(
         "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 ORDER BY score DESC,e.id DESC",
       ),
     };
@@ -173,17 +162,17 @@ async function customerApi(route, data, req, res) {
       !/^sample-[0-5]$/.test(story) &&
       !(
         /^video-\d+$/.test(story) &&
-        one(
-          "SELECT id FROM entries WHERE id=? AND status='Approved'",
+        (await one(
+          "SELECT id FROM entries WHERE id=$1 AND status='Approved'",
           Number(story.slice(6)),
-        )
+        ))
       )
     )
       return invalid("Video unavailable.");
-    run(
+    await run(
       data.liked
-        ? "INSERT OR IGNORE INTO likes(customer,story) VALUES(?,?)"
-        : "DELETE FROM likes WHERE customer=? AND story=?",
+        ? "INSERT INTO likes(customer,story) VALUES($1,$2) ON CONFLICT DO NOTHING"
+        : "DELETE FROM likes WHERE customer=$1 AND story=$2",
       me.id,
       story,
     );
@@ -192,7 +181,7 @@ async function customerApi(route, data, req, res) {
   return api(route, data, req.headers.authorization || "", me);
 }
 
-function api(route, data, key, me) {
+async function api(route, data, key, me) {
   const now = new Date(),
     today = new Date(+now + 3600000).toISOString().slice(0, 10);
   if (route === "restaurants") return register(data);
@@ -200,19 +189,22 @@ function api(route, data, key, me) {
     "SELECT c.*,a.restaurant,a.area FROM campaigns c JOIN applications a ON a.reference=c.ref";
   if (route === "discover")
     return {
-      campaigns: many(
-        select + " WHERE ? BETWEEN start AND end ORDER BY id DESC",
+      campaigns: await many(
+        select + ' WHERE $1 BETWEEN start AND "end" ORDER BY id DESC',
         today,
       ),
     };
   if (["verify", "submit", "status"].includes(route)) {
     const code = clean(data.code, 32).toUpperCase();
-    const row = one(
-      select + " JOIN receipts r ON r.campaign=c.id WHERE r.code=?",
+    const row = await one(
+      select + " JOIN receipts r ON r.campaign=c.id WHERE r.code=$1",
       code,
     );
     if (!row) return invalid("Check your purchase code.");
-    const entry = one("SELECT status,customer FROM entries WHERE code=?", code);
+    const entry = await one(
+      "SELECT status,customer FROM entries WHERE code=$1",
+      code,
+    );
     if (route === "status")
       return entry?.customer === me.id
         ? { status: entry.status }
@@ -238,21 +230,23 @@ function api(route, data, key, me) {
         "The video must be published during this campaign, by today.",
       );
     if (
-      !run(
-        "INSERT OR IGNORE INTO entries(code,url,email,published,created,customer) VALUES(?,?,?,?,?,?)",
-        code,
-        url,
-        email,
-        data.published,
-        now.toISOString(),
-        me.id,
+      !(
+        await run(
+          "INSERT INTO entries(code,url,email,published,created,customer) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING",
+          code,
+          url,
+          email,
+          data.published,
+          now.toISOString(),
+          me.id,
+        )
       ).changes
     )
       return invalid("That video or code has already been used.");
     return { status: "Pending" };
   }
-  const owner = one(
-    "SELECT ref,approved FROM owners WHERE digest=?",
+  const owner = await one(
+    "SELECT ref,approved FROM owners WHERE digest=$1",
     hash(key),
   );
   if (!owner) return invalid("Check your private restaurant key.");
@@ -260,13 +254,16 @@ function api(route, data, key, me) {
   if (route === "dashboard")
     return {
       ...owner,
-      ...one("SELECT restaurant,area FROM applications WHERE reference=?", ref),
-      campaigns: many(
-        "SELECT * FROM campaigns WHERE ref=? ORDER BY id DESC",
+      ...(await one(
+        "SELECT restaurant,area FROM applications WHERE reference=$1",
+        ref,
+      )),
+      campaigns: await many(
+        "SELECT * FROM campaigns WHERE ref=$1 ORDER BY id DESC",
         ref,
       ),
-      entries: many(
-        "SELECT e.id,e.email,e.url,e.status,e.published,c.title,c.start,c.end,r.receipt FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id WHERE c.ref=? ORDER BY e.id DESC",
+      entries: await many(
+        'SELECT e.id,e.email,e.url,e.status,e.published,c.title,c.start,c."end",r.receipt FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id WHERE c.ref=$1 ORDER BY e.id DESC',
         ref,
       ),
     };
@@ -287,53 +284,59 @@ function api(route, data, key, me) {
         "Enter a title, reward rules and valid dates starting today or later.",
       );
     return {
-      id: run(
-        "INSERT INTO campaigns(ref,title,terms,start,end) VALUES(?,?,?,?,?)",
-        ref,
-        title,
-        terms,
-        start,
-        end,
-      ).lastInsertRowid,
+      id: (
+        await run(
+          'INSERT INTO campaigns(ref,title,terms,start,"end") VALUES($1,$2,$3,$4,$5) RETURNING id',
+          ref,
+          title,
+          terms,
+          start,
+          end,
+        )
+      ).rows[0].id,
     };
   }
   if (route === "issue") {
     const receipt = clean(data.receipt, 64).toUpperCase();
     if (
       !receipt ||
-      !one(
-        "SELECT id FROM campaigns WHERE ref=? AND id=? AND ? BETWEEN start AND end",
+      !(await one(
+        'SELECT id FROM campaigns WHERE ref=$1 AND id=$2 AND $3 BETWEEN start AND "end"',
         ref,
         data.id,
         today,
-      )
+      ))
     )
       return invalid("Enter a receipt number for an active campaign.");
     if (
-      one(
-        "SELECT code FROM receipts JOIN campaigns ON campaigns.id=campaign WHERE ref=? AND receipt=?",
+      await one(
+        "SELECT code FROM receipts JOIN campaigns ON campaigns.id=campaign WHERE ref=$1 AND receipt=$2",
         ref,
         receipt,
       )
     )
       return invalid("Receipt already used.");
     const code = randomBytes(8).toString("hex").toUpperCase();
-    run(
-      "INSERT INTO receipts VALUES(?,?,?,?)",
+    const issued = await run(
+      "INSERT INTO receipts VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
       code,
       data.id,
       receipt,
       now.toISOString(),
+      ref,
     );
+    if (!issued.changes) return invalid("Receipt already used.");
     return { code };
   }
   if (route === "review" && ["Approved", "Rejected"].includes(data.status)) {
     if (
-      run(
-        "UPDATE entries SET status=? WHERE id=? AND status='Pending' AND code IN (SELECT code FROM receipts JOIN campaigns ON campaigns.id=campaign WHERE ref=?)",
-        data.status,
-        data.id,
-        ref,
+      (
+        await run(
+          "UPDATE entries SET status=$1 WHERE id=$2 AND status='Pending' AND code IN (SELECT code FROM receipts JOIN campaigns ON campaigns.id=campaign WHERE ref=$3)",
+          data.status,
+          data.id,
+          ref,
+        )
       ).changes
     )
       return { status: data.status };
@@ -341,13 +344,7 @@ function api(route, data, key, me) {
   return invalid("Request unavailable.");
 }
 
-const insert = db.prepare(
-  "INSERT INTO applications(reference,restaurant,area,contact,phone,email) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING",
-);
-const find = db.prepare(
-  "SELECT reference FROM applications WHERE restaurant=? AND area=? AND phone=? AND email=?",
-);
-function register(data) {
+async function register(data) {
   const fields = {
     restaurant: 100,
     area: 80,
@@ -371,19 +368,20 @@ function register(data) {
   const email = data.email.toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return { error: "Enter a valid email address." };
-  if (find.get(restaurant, area, phone, email))
-    return invalid("Already registered. Sign in with your restaurant key.");
   const reference = "FC-" + randomUUID().slice(0, 13).toUpperCase(),
     key = secret();
-  db.exec("BEGIN");
-  try {
-    insert.run(reference, restaurant, area, contact, phone, email);
-    run("INSERT INTO owners(ref,digest) VALUES(?,?)", reference, hash(key));
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  const linked = await one(
+    "WITH added AS (INSERT INTO applications(reference,restaurant,area,contact,phone,email) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING reference) INSERT INTO owners(ref,digest) SELECT reference,$7 FROM added RETURNING ref",
+    reference,
+    restaurant,
+    area,
+    contact,
+    phone,
+    email,
+    hash(key),
+  );
+  if (!linked)
+    return invalid("Already registered. Sign in with your restaurant key.");
   return { reference, key };
 }
 const types = {
@@ -406,6 +404,8 @@ const server = createServer(async (req, res) => {
   };
   try {
     if (file.startsWith("api/")) {
+      if (req.method === "GET" && ["api/browse", "api/discover"].includes(file))
+        return reply(200, await customerApi(file.slice(4), {}, req, res));
       if (req.method !== "POST") return reply(405, {});
       if (req.headers["content-type"]?.split(";")[0] !== "application/json")
         return reply(415, {});
@@ -484,20 +484,33 @@ const server = createServer(async (req, res) => {
   }
 });
 if (require.main === module) {
-  if (process.argv[2] === "--approve")
-    console.log(
-      run("UPDATE owners SET approved=1 WHERE ref=?", process.argv[3]).changes,
-      "approved",
-    );
-  else if (process.argv.includes("--list"))
-    console.table(
-      db.prepare("SELECT * FROM applications ORDER BY submitted DESC").all(),
-    );
-  else
-    server.listen(
-      Number(process.env.PORT || 4173),
-      process.env.HOST || "127.0.0.1",
-      () => console.log("FoodCentive listening on", server.address()),
-    );
+  async function start() {
+    await ready;
+    if (process.argv[2] === "--approve")
+      console.log(
+        (
+          await run(
+            "UPDATE owners SET approved=1 WHERE ref=$1",
+            process.argv[3],
+          )
+        ).changes,
+        "approved",
+      );
+    else if (process.argv.includes("--list"))
+      console.table(
+        await many("SELECT * FROM applications ORDER BY submitted DESC"),
+      );
+    else
+      return server.listen(
+        Number(process.env.PORT || 4173),
+        process.env.HOST || "127.0.0.1",
+        () => console.log("FoodCentive listening on", server.address()),
+      );
+    await (db.end?.() ?? db.close());
+  }
+  start().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
 }
-module.exports = { server, db };
+module.exports = { server, db, ready, customerApi };

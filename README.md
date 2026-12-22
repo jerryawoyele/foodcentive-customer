@@ -18,30 +18,16 @@ Publish reward terms and inclusive Lagos dates. After confirming payment in the 
 
 Diners sign in via /profile, open /campaigns, verify their code and submit a direct public video link and publication date. Staff must compare the original post date with campaign dates, confirm authorship and restaurant relevance, then approve or reject. The server checks declared dates. It does not retrieve social platform metadata. Rewards and contact are handled directly by the restaurant.
 
-## Hosting
+## PostgreSQL and Vercel
 
-One long-running Node instance with a persistent writable volume is required. Set DB_PATH to a private database path on that volume. HOST defaults to loopback and PORT defaults to 4173. Place behind HTTPS with request throttling, configure backups and restrict database access before onboarding real users. Static hosting alone cannot process applications. Never publish the database or serve the project directory directly.
+Connect a dedicated PostgreSQL database to the foodcentive Vercel project. Set DATABASE_URL or POSTGRES_URL for Production only. Prefer a pooled, TLS-enabled connection string and a database near the function region (London, lhr1). Never use a VITE_ prefix for credentials. Use a separate database for preview deployments.
 
-## API
+Redeploy after changing the environment. The configured build runs npm run migrate before npm run build. The idempotent schema.sql runs in a transaction with an advisory lock and requires permission to create tables and indexes. Existing data is preserved. The old local SQLite file is not imported. The Vercel function uses a small pg connection pool shared between requests. Without a database URL only the labelled preview is available, and writes return 503.
 
-POST JSON to /api/{action}. Owner actions require the raw private key in the Authorization header. See test.cjs for request examples. Public actions are restaurants, discover, browse, signup, login, logout and profile. A customer session is required for like, verify, submit and status. Owner actions are dashboard, create, issue and review. Dates use YYYY-MM-DD in Lagos. No native client is included in this web release.
+For local development with a managed database set DATABASE_URL in the shell and run npm run migrate before npm start. Without a URL local development uses embedded PostgreSQL (PGlite) in the ignored .pgdata directory. Tests always use isolated in-memory databases. The optional Dockerfile runs the API alone and requires a PostgreSQL URL.
 
-## Frontend and CDN
+## CDN and API
 
-The existing repository contains the React and TypeScript frontend in src and the Node API in server.cjs. Run npm run dev alongside npm start for hot reload. Vite proxies /api to port 4173. Production serves only the compiled dist files and API endpoints. The original /explore.html and /explore.html#owner bookmarks still work.
+Vercel delivers the Vite output from dist. Only fingerprinted /assets/ files have one-year immutable caching. The browser requests /api/browse and /api/discover using GET without credentials. Public results are cached at the edge for 30 seconds with up to 60 seconds of stale-while-revalidate. Other actions and errors use private, no-store. The original JSON POST endpoints remain compatible. Verify anonymous POST /api/profile and GET /api/browse return 200 without offline=true after database setup. Check repeated GET responses at the same edge for x-vercel-cache.
 
-For a single-origin deployment, run npm ci and npm run build on the build host, then deploy dist and server.cjs together. Start the service with node server.cjs. The optional Caddyfile expects FOODCENTIVE_HOST to be a domain you control and Node listening on loopback port 4173. Use caddy run --config Caddyfile in that directory. Keep the origin database on a persistent volume outside the static files.
-
-Configure a CDN in front of this HTTPS origin with these rules.
-
-- Cache successful GET and HEAD requests under /assets/ by path. Use origin Cache-Control (one year, immutable). Enable Brotli or gzip. Upload new assets before switching HTML, and retain previous versioned assets during rollout so open tabs can load their chunks.
-- Revalidate HTML, icons and manifest. Route /, /trending, /discover, /profile, /restaurant, /dashboard and /campaigns to the Node origin.
-- Bypass caching for /api/* including errors. Forward Authorization, request bodies and Content-Type without logging private headers or payloads. Apply edge request throttling.
-- Verify the production site by checking repeat requests for the same hashed asset at the edge. Confirm API responses stay no-store.
-## Vercel
-
-Use the repository root and the Vite preset. The Vercel function in api/[action].js handles POST /api/browse, /api/profile and the remaining actions. The route-specific rewrites keep frontend deep links separate from API traffic.
-
-Deploy the included Dockerfile as a single persistent Node API service with a writable volume at /data and HTTPS in front of it. Preserve existing records by migrating the database while the previous service is stopped. The Node process must have write access to the mounted directory. Set FOODCENTIVE_API_ORIGIN in Vercel to the HTTPS origin of that service, without /api or a path. Never point it back to the Vercel frontend. Redeploy after setting it. Use a separate origin and database for previews.
-
-Without an origin, only the bundled sample feed is available. The adapter flags that state with offline=true and refuses updates. Check POST /api/browse and /api/profile with JSON {} after deployment. Both must return HTTP 200 and neither should include offline=true. The production API requires a persistent host. Do not use Vercel temporary storage for SQLite.
+For approvals run node server.cjs --list or node server.cjs --approve FC-... with the intended PostgreSQL URL set in the shell. Keep credentials and any private results out of logs and source control.

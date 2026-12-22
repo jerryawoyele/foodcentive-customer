@@ -6,16 +6,19 @@
     "start": "node server.cjs",
     "test": "npm run build && node vercel-test.cjs && node test.cjs",
     "build": "tsc && vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "migrate": "node migrate.cjs"
   },
   "engines": {
     "node": ">=22.18.0"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",
