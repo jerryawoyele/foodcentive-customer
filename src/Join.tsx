@@ -1,7 +1,7 @@
 import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
 import { Customer } from "./Customer";
-import { api, Details, Form, Loader, type Listing } from "./ui";
+import { api, Icon, Form, Loader, type Listing } from "./ui";
 async function compress(file: File) {
   if (!file?.size || file.size > 15000000)
     throw Error("Select a receipt photo under 15 MB.");
@@ -18,10 +18,23 @@ async function compress(file: File) {
   if (result.length > 2900000) throw Error("Crop the receipt and try again.");
   return result;
 }
-export default function Join() {
-  const [filter, choose] = useState("All");
+
+function formatDate(date: string, year = false) {
+  return new Date(date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: year ? "numeric" : undefined,
+    timeZone: "Africa/Lagos",
+  });
+}
+export default function Join({ id }: { id?: string }) {
+  const initial = new URLSearchParams(location.search).get("filter") || "All";
+
+  const [filter, choose] = useState(
+    ["Restaurant", "Social", "Joined"].includes(initial) ? initial : "All",
+  );
   const [published, notify] = useState(false);
-  const { user, prompt } = useContext(Customer);
+  const { user } = useContext(Customer);
   const [list, set] = useState<Listing[]>(),
     [error, fail] = useState("");
   useEffect(() => {
@@ -32,6 +45,21 @@ export default function Join() {
   if (error) return <p role="alert">{error}</p>;
   if (!list || user === undefined) return <Loader />;
 
+  if (id) {
+    const c = list.find((item) => String(item.id) === id);
+    const back = "/campaigns" + (filter === "All" ? "" : "?filter=" + filter);
+    return c ? (
+      <CampaignPage campaign={c} back={back} />
+    ) : (
+      <div className="column">
+        <article>
+          <h1>Campaign unavailable</h1>
+          <p>This campaign may have ended or been paused.</p>
+          <a href="/campaigns">Browse open campaigns →</a>
+        </article>
+      </div>
+    );
+  }
   const visible = list
     .filter(
       (c) =>
@@ -105,152 +133,263 @@ export default function Join() {
           )}
         </article>
       )}
-      <div className="brief-grid">
+      <div className="campaign-list">
         {visible.map((c) => {
-          const proof = user?.joins.find((j) => j.campaign === c.id),
-            entry = user?.entries.find((e) => e.campaign === c.id);
-          const today = new Date(Date.now() + 3600000)
-            .toISOString()
-            .slice(0, 10);
-          async function send(route: string, v: object) {
-            await api(route, { id: c.id, ...v });
-            history.replaceState(null, "", "/campaigns#item-" + c.id);
-            location.reload();
-          }
+          const entry = user?.entries.find((e) => e.campaign === c.id);
+          const join = user?.joins.find((j) => j.campaign === c.id);
+          const progress = entry
+            ? "Video " + entry.status.toLowerCase()
+            : join?.decision === "Approved"
+              ? "Ready to submit"
+              : join?.decision === "Pending"
+                ? "Receipt pending"
+                : join
+                  ? "Receipt rejected"
+                  : "";
           return (
-            <article className="brief-card" key={c.id} id={"item-" + c.id}>
-              <div className="brief-meta">
-                <b>{c.ref ? "Restaurant" : "Social"}</b>
-                <span>
-                  {c.end === today
-                    ? "Ends today"
-                    : "Ends " +
-                      new Date(c.end + "T00:00:00Z").toLocaleDateString(
-                        "en-GB",
-                        {
-                          day: "numeric",
-                          month: "short",
-                          timeZone: "Africa/Lagos",
-                        },
-                      )}
-                </span>
-              </div>
-              <div className="eyebrow">
-                {c.restaurant} · {c.area}
-              </div>
-              <Details item={c} />
-              {c.ref === null && <p>No purchase needed</p>}
-              {c.has_artwork && (
-                <a
-                  className="artwork"
-                  href={"/api/artwork?id=" + c.id}
-                  download={"FoodCentive-" + c.id + ".jpg"}
-                >
-                  <img
-                    loading="lazy"
-                    alt={c.title + " campaign artwork"}
-                    src={"/api/artwork?id=" + c.id}
-                  />
-                  Download artwork ↓
-                </a>
-              )}
-              {c.asset && (
-                <p>
-                  <a href={c.asset} target="_blank" rel="noreferrer">
-                    Open media kit ↗
-                  </a>{" "}
-                </p>
-              )}
-              {entry ? (
-                <p>Video · {entry.status}</p>
-              ) : !user ? (
-                <button onClick={prompt}>Join campaign →</button>
-              ) : proof?.decision === "Pending" ? (
-                <p>
-                  Receipt under review. Return here after approval to link your
-                  video.
-                </p>
-              ) : proof?.decision === "Approved" ? (
-                <>
-                  <p>
-                    {c.ref === null ? "Joined" : "Receipt approved"} · Submit by{" "}
-                    {c.end}
-                  </p>
-                  <Form submit={(v) => send("submit", v)}>
-                    <label>
-                      TikTok, Instagram Reel or YouTube link
-                      <input
-                        name="url"
-                        type="url"
-                        required
-                        placeholder="https://"
-                      />
-                    </label>
-                    <label>
-                      Publication date
-                      <input
-                        type="date"
-                        name="published"
-                        min={proof.purchased || c.start}
-                        max={today}
-                        required
-                      />
-                    </label>
-                    <button>Submit video</button>
-                  </Form>
-                </>
-              ) : c.ref === null ? (
-                <Form submit={() => send("join", {})}>
-                  <button>Join campaign →</button>
-                </Form>
+            <a
+              className="campaign-tile"
+              key={c.id}
+              id={"item-" + c.id}
+              href={
+                "/campaigns/" +
+                c.id +
+                (filter === "All" ? "" : "?filter=" + filter)
+              }
+            >
+              {c.has_artwork ? (
+                <img alt="" loading="lazy" src={"/api/artwork?id=" + c.id} />
               ) : (
-                <>
-                  {proof && (
-                    <p>Receipt rejected. Upload another valid receipt.</p>
-                  )}
-                  <details className="creator">
-                    <summary>Join with a receipt →</summary>
-                    <p>
-                      Show the restaurant, transaction number and date. Hide
-                      payment details. The restaurant must approve your receipt
-                      before you link a video. Submit both before the campaign
-                      ends.
-                    </p>
-                    <Form
-                      submit={async (v) =>
-                        send("join", {
-                          purchased: v.purchased,
-                          photo: await compress(v.photo as unknown as File),
-                        })
-                      }
-                    >
-                      <label>
-                        Purchase date
-                        <input
-                          name="purchased"
-                          type="date"
-                          min={c.start}
-                          max={today}
-                          required
-                        />
-                      </label>
-                      <label>
-                        Receipt photo
-                        <input
-                          type="file"
-                          name="photo"
-                          accept="image/jpeg,image/png,image/webp"
-                          required
-                        />
-                      </label>
-                      <button>Send for review</button>
-                    </Form>
-                  </details>
-                </>
+                <span className="tile-icon">
+                  <Icon name={c.ref ? "Register" : "Campaigns"} />
+                </span>
               )}
-            </article>
+              <div className="tile-content">
+                <div className="tile-top">
+                  <b>{c.ref ? "Restaurant" : "Social"}</b>
+                  <span>Ends {formatDate(c.end)}</span>
+                </div>
+                <h2>{c.title}</h2>
+                <small>
+                  {c.restaurant}
+                  {c.ref ? " · " + c.area : ""}
+                  {progress ? " · " + progress : ""}
+                </small>
+                <div className="tile-bottom">
+                  <strong>
+                    {c.budget
+                      ? "₦" + c.budget.toLocaleString("en-NG") + " budget"
+                      : "View rewards"}
+                  </strong>
+                  <span>
+                    View campaign <Icon name="Arrow" />
+                  </span>
+                </div>
+              </div>
+            </a>
           );
         })}
+      </div>
+    </div>
+  );
+}
+function CampaignPage({
+  campaign: c,
+  back,
+}: {
+  campaign: Listing;
+  back: string;
+}) {
+  const { user, prompt } = useContext(Customer);
+  const [shared, setShared] = useState("");
+  useEffect(() => {
+    if (location.hash === "#participate")
+      document.getElementById("participate")?.scrollIntoView();
+  }, []);
+  const proof = user?.joins.find((j) => j.campaign === c.id),
+    entry = user?.entries.find((e) => e.campaign === c.id);
+  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  async function send(route: string, v: object) {
+    await api(route, { id: c.id, ...v });
+    history.replaceState(
+      null,
+      "",
+      location.pathname + location.search + "#participate",
+    );
+    location.reload();
+  }
+  return (
+    <div className="campaign-page">
+      <div className="campaign-nav">
+        <a className="back-link" href={back}>
+          <Icon name="Back" />
+          All campaigns
+        </a>
+        <button
+          className="dismiss"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(
+                location.origin + "/campaigns/" + c.id,
+              );
+              setShared("Link copied");
+            } catch {
+              setShared("Copy the address from your browser");
+            }
+          }}
+        >
+          {shared || "Copy link"}
+        </button>
+      </div>
+      <section className="banner campaign-hero">
+        <div>
+          <div className="eyebrow">
+            {c.restaurant} · {c.area}
+          </div>
+          <h1>{c.title}</h1>
+          <p>
+            {formatDate(c.start)} – {formatDate(c.end, true)} · Lagos time
+          </p>
+          {c.budget && (
+            <strong className="campaign-money">
+              ₦{c.budget.toLocaleString("en-NG")} total budget
+            </strong>
+          )}
+        </div>
+      </section>
+      <div className="campaign-columns">
+        <article className="brief-card">
+          <h2>Brief and reward terms</h2>
+          <p>{c.terms}</p>
+          {c.has_artwork && (
+            <a
+              className="artwork"
+              href={"/api/artwork?id=" + c.id}
+              download={"FoodCentive-" + c.id + ".jpg"}
+            >
+              <img
+                loading="lazy"
+                alt={c.title + " campaign artwork"}
+                src={"/api/artwork?id=" + c.id}
+              />
+              Download artwork ↓
+            </a>
+          )}
+          {c.asset && (
+            <p>
+              <a href={c.asset} target="_blank" rel="noreferrer">
+                Open media kit ↗
+              </a>{" "}
+            </p>
+          )}
+        </article>
+        <article className="brief-card" id="participate">
+          <h2>
+            {entry
+              ? "Your submission"
+              : proof
+                ? "Your progress"
+                : "How to join"}
+          </h2>
+          {!entry && !proof && (
+            <p>
+              {c.ref
+                ? "Buy from " +
+                  c.restaurant +
+                  " during the campaign and upload your receipt. Once approved, submit your video link."
+                : "No purchase needed. Join, publish your video and submit the link before the deadline."}
+            </p>
+          )}
+          {entry ? (
+            <>
+              <p>Video · {entry.status}</p>
+              <a href={entry.url} target="_blank" rel="noreferrer">
+                View your video ↗
+              </a>
+            </>
+          ) : !user ? (
+            <button onClick={prompt}>Join campaign →</button>
+          ) : proof?.decision === "Pending" ? (
+            <p>
+              Receipt under review. Return here after approval to link your
+              video.
+            </p>
+          ) : proof?.decision === "Approved" ? (
+            <>
+              <p>
+                {c.ref === null ? "Joined" : "Receipt approved"} · Submit by{" "}
+                {c.end}
+              </p>
+              <Form submit={(v) => send("submit", v)}>
+                <label>
+                  TikTok, Instagram Reel or YouTube link
+                  <input
+                    name="url"
+                    type="url"
+                    required
+                    placeholder="https://"
+                  />
+                </label>
+                <label>
+                  Publication date
+                  <input
+                    type="date"
+                    name="published"
+                    min={proof.purchased || c.start}
+                    max={today}
+                    required
+                  />
+                </label>
+                <button>Submit video</button>
+              </Form>
+            </>
+          ) : c.ref === null ? (
+            <Form submit={() => send("join", {})}>
+              <button>Join campaign →</button>
+            </Form>
+          ) : (
+            <>
+              {proof && <p>Receipt rejected. Upload another valid receipt.</p>}
+              <details className="creator">
+                <summary>Join with a receipt →</summary>
+                <p>
+                  Show the restaurant, transaction number and date. Hide payment
+                  details. The restaurant must approve your receipt before you
+                  link a video. Submit both before the campaign ends.
+                </p>
+                <Form
+                  submit={async (v) =>
+                    send("join", {
+                      purchased: v.purchased,
+                      photo: await compress(v.photo as unknown as File),
+                    })
+                  }
+                >
+                  <label>
+                    Purchase date
+                    <input
+                      name="purchased"
+                      type="date"
+                      min={c.start}
+                      max={today}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Receipt photo
+                    <input
+                      type="file"
+                      name="photo"
+                      accept="image/jpeg,image/png,image/webp"
+                      required
+                    />
+                  </label>
+                  <button>Send for review</button>
+                </Form>
+              </details>
+            </>
+          )}
+        </article>
       </div>
     </div>
   );

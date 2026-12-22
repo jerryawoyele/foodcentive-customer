@@ -348,5 +348,134 @@ main .choice button[aria-checked="true"] {
   }
 }
 
-.directory .sort {overflow:visible;flex-wrap:wrap}
-.admin-tools .choice{margin-left:auto}
+.directory .sort {
+  overflow: visible;
+  flex-wrap: wrap;
+}
+.admin-tools .choice {
+  margin-left: auto;
+}
+
+.campaign-list,
+.campaign-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(430px, 100%), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+.campaign-tile,
+.campaign-columns article {
+  background: white;
+  border-radius: 22px;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--line);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.campaign-tile {
+  display: flex;
+  gap: 18px;
+  padding: 16px;
+  text-decoration: none;
+  max-width: 720px;
+  align-items: center;
+}
+.campaign-tile:hover {
+  border-color: #9176cb;
+}
+.campaign-tile img,
+.tile-icon {
+  width: 27%;
+  aspect-ratio: 4/5;
+  border-radius: 14px;
+  object-fit: cover;
+  flex: none;
+}
+.tile-icon {
+  display: grid;
+  place-items: center;
+  background: var(--lav);
+}
+.tile-icon svg {
+  width: 50%;
+  height: auto;
+}
+.tile-content {
+  flex: 1;
+  min-width: 0;
+}
+.tile-top,
+.tile-bottom,
+.campaign-nav,
+.tile-bottom span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.tile-top b,
+.campaign-money {
+  background: #efffb3;
+  border-radius: 30px;
+  padding: 6px 12px;
+  display: inline-block;
+}
+.tile-content h2,
+.campaign-columns h2 {
+  font: 700 clamp(20px, 2vw, 26px)/1.14 system-ui;
+  letter-spacing: -0.04em;
+  margin: 12px 0 6px;
+}
+.tile-content small,
+.tile-top span {
+  color: #675b70;
+  font-weight: 500;
+}
+.tile-bottom {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.campaign-nav button {
+  width: auto;
+  margin: 0;
+  font-size: 14px;
+  padding: 12px 0;
+}
+.campaign-page {
+  max-width: 1060px;
+  margin: auto;
+}
+.campaign-columns {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  margin: 20px 0;
+}
+.campaign-columns article {
+  padding: clamp(18px, 3vw, 32px);
+}
+.campaign-columns h2 {
+  margin-top: 0;
+}
+.campaign-money {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .campaign-columns {
+    grid-template-columns: 1fr;
+  }
+  .campaign-tile {
+    padding: 13px;
+    gap: 12px;
+  }
+  .campaign-tile img,
+  .tile-icon {
+    align-self: start;
+  }
+  .tile-top,
+  .tile-bottom,
+  .tile-bottom span {
+    font-size: 12px;
+  }
+}

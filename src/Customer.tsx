@@ -50,7 +50,7 @@ function ManageRestaurant() {
   return (
     <a className="manage" href="/restaurant">
       <Icon name="Register" />
-      <span>Manage Restaurants</span>
+      <span>Manage a Restaurant</span>
       <Icon name="Arrow" />
     </a>
   );
@@ -95,7 +95,7 @@ export function Profile() {
           (j) => !user.entries.some((e) => e.campaign === j.campaign),
         ) && (
           <p>
-            <a href="/campaigns">
+            <a href="/campaigns?filter=Joined">
               Check receipts and finish joined campaigns →
             </a>
           </p>

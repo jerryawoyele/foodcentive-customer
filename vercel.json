@@ -3,6 +3,7 @@
   "buildCommand": "npm run migrate && npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/campaigns/:id([0-9]+)", "destination": "/index.html" },
     {
       "source": "/:page(admin|trending|discover|profile|restaurant|restaurant-campaigns|campaigns|dashboard|explore[.]html)",
       "destination": "/index.html"

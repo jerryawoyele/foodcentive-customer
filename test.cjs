@@ -253,7 +253,9 @@ server.listen(0, "127.0.0.1", async () => {
     );
     await call("email-confirm", { code: otp });
     assert.equal((await call("profile")).user.email, email);
-    assert.equal((await call("stores")).stores.length, 0);await call("restaurants",{...data,email});assert.equal((await call("stores")).stores.length,1);
+    assert.equal((await call("stores")).stores.length, 0);
+    await call("restaurants", { ...data, email });
+    assert.equal((await call("stores")).stores.length, 1);
     await call("dashboard", { ref: reference }, "", 400);
     cookie = challenge;
     await call("email-confirm", { code: otp }, "", 400);
@@ -292,6 +294,7 @@ server.listen(0, "127.0.0.1", async () => {
       "admin",
       "dashboard",
       "restaurant-campaigns",
+      "campaigns/1",
       "manifest.webmanifest",
     ])
       assert.equal((await fetch(url + file)).status, 200);

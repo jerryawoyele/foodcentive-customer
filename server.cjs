@@ -578,18 +578,20 @@ const server = createServer(async (req, res) => {
     }
     if (!["GET", "HEAD"].includes(req.method)) return reply(405, {});
     const asset = /^assets\/[a-zA-Z0-9_-]+\.(js|css|jpg|svg|mp4)$/.test(file);
-    const page = [
-      "index.html",
-      "discover",
-      "profile",
-      "restaurant",
-      "trending",
-      "campaigns",
-      "admin",
-      "dashboard",
-      "restaurant-campaigns",
-      "explore.html",
-    ].includes(file);
+    const page =
+      /^campaigns\/\d+\/?$/.test(file) ||
+      [
+        "index.html",
+        "discover",
+        "profile",
+        "restaurant",
+        "trending",
+        "campaigns",
+        "admin",
+        "dashboard",
+        "restaurant-campaigns",
+        "explore.html",
+      ].includes(file);
     if (
       !page &&
       !asset &&

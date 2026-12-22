@@ -7,8 +7,10 @@ import "./theme.css";
 const Admin = lazy(() => import("./Admin"));
 const Join = lazy(() => import("./Join"));
 const Owner = lazy(() => import("./Owner"));
-const route =
-  location.hash === "#owner"
+const detail = /^\/campaigns\/(\d+)\/?$/.exec(location.pathname);
+const route = detail
+  ? "/campaigns"
+  : location.hash === "#owner"
     ? "/dashboard"
     : location.pathname === "/explore.html"
       ? "/campaigns"
@@ -57,6 +59,11 @@ function App() {
           location.replace("/restaurant");
           return;
         }
+        const resume = new URLSearchParams(location.search).get("campaign");
+        if (route === "/profile" && r.user && resume && /^\d+$/.test(resume)) {
+          location.replace("/campaigns/" + resume);
+          return;
+        }
         setUser(r.user);
         if (r.offline)
           setError(
@@ -64,7 +71,11 @@ function App() {
           );
       })
       .catch(() => {
-        if(restaurant&&route!=="/restaurant"){location.replace("/restaurant");return}setUser(null);
+        if (restaurant && route !== "/restaurant") {
+          location.replace("/restaurant");
+          return;
+        }
+        setUser(null);
         setError("Unable to load your account. Refresh to try again.");
       });
   }, []);
@@ -142,7 +153,7 @@ function App() {
           ) : restaurant ? (
             <Owner />
           ) : route === "/campaigns" ? (
-            <Join />
+            <Join id={detail?.[1]} />
           ) : route === "/profile" ? (
             <Profile />
           ) : (
@@ -158,7 +169,10 @@ function App() {
         <p>
           Like videos and join restaurant campaigns with a customer account.
         </p>
-        <a className="pill" href="/profile">
+        <a
+          className="pill"
+          href={detail ? "/profile?campaign=" + detail[1] : "/profile"}
+        >
           Sign In
         </a>
 
