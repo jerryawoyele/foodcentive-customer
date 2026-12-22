@@ -55,7 +55,144 @@ function validDay(day) {
     new Date(day).toISOString().startsWith(day)
   );
 }
-function api(route, data, key) {
+const { scrypt, timingSafeEqual } = require("node:crypto");
+const derive = require("node:util").promisify(scrypt);
+db.exec(`
+CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,email TEXT UNIQUE,name TEXT,salt TEXT,verifier BLOB);
+CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,customer INTEGER REFERENCES customers(id),expires INTEGER);
+CREATE TABLE IF NOT EXISTS likes(customer INTEGER REFERENCES customers(id),story TEXT,PRIMARY KEY(customer,story));
+`);
+if (!many("PRAGMA table_info(entries)").some((c) => c.name === "customer"))
+  db.exec(
+    "ALTER TABLE entries ADD COLUMN customer INTEGER REFERENCES customers(id)",
+  );
+const attempts = new Map();
+async function customerApi(route, data, req, res) {
+  const token =
+    /(?:^|;\s*)fc_session=([\w-]+)/.exec(req.headers.cookie || "")?.[1] || "";
+  const digest = hash(token);
+  const me = one(
+    "SELECT id,name,email FROM customers JOIN sessions ON customer=id WHERE digest=? AND expires>?",
+    digest,
+    Date.now(),
+  );
+  function cookie(value, age) {
+    res.setHeader(
+      "Set-Cookie",
+      "fc_session=" +
+        value +
+        "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" +
+        age +
+        (req.socket.encrypted ||
+        process.env.NODE_ENV === "production" ||
+        req.headers["x-forwarded-proto"] === "https"
+          ? "; Secure"
+          : ""),
+    );
+  }
+  if (route === "logout") {
+    run("DELETE FROM sessions WHERE digest=?", digest);
+    cookie("", 0);
+    return {};
+  }
+  if (route === "signup" || route === "login") {
+    const ip = req.socket.remoteAddress;
+    const now = Date.now();
+    for (const [address, a] of attempts)
+      if (a.until <= now) attempts.delete(address);
+    const a = attempts.get(ip) || { count: 0, until: now + 60000 };
+    attempts.set(ip, a);
+    if (++a.count > 30)
+      return invalid("Too many attempts. Try again in one minute.");
+    const email = clean(data.email, 160).toLowerCase(),
+      name = clean(data.name, 60);
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      typeof data.password !== "string" ||
+      data.password.length < 10 ||
+      data.password.length > 128
+    )
+      return invalid(
+        "Enter a valid email and a password of 10–128 characters.",
+      );
+    const existing = one("SELECT * FROM customers WHERE email=?", email);
+    const salt = existing?.salt || secret();
+    const verifier = await derive(data.password, salt, 64);
+    let id = existing?.id;
+    if (route === "signup") {
+      if (!name) return invalid("Enter your name.");
+      const row = run(
+        "INSERT OR IGNORE INTO customers(email,name,salt,verifier) VALUES(?,?,?,?)",
+        email,
+        name,
+        salt,
+        verifier,
+      );
+      if (!row.changes)
+        return invalid("Email already registered. Please sign in.");
+      id = row.lastInsertRowid;
+    } else if (!existing || !timingSafeEqual(verifier, existing.verifier))
+      return invalid("Check your email and password.");
+    const next = secret();
+    run("DELETE FROM sessions WHERE expires<=? OR digest=?", now, digest);
+    run("INSERT INTO sessions VALUES(?,?,?)", hash(next), id, now + 604800000);
+    cookie(next, 604800);
+    return { signedIn: true };
+  }
+  if (route === "profile")
+    return {
+      user: me
+        ? {
+            ...me,
+            likes: many("SELECT story FROM likes WHERE customer=?", me.id).map(
+              (r) => r.story,
+            ),
+            entries: many(
+              "SELECT title,restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref WHERE e.customer=? ORDER BY e.id DESC",
+              me.id,
+            ),
+          }
+        : null,
+    };
+  if (route === "browse")
+    return {
+      restaurants: many(
+        "SELECT reference AS ref,restaurant,area FROM applications JOIN owners ON reference=ref WHERE approved=1 ORDER BY restaurant",
+      ),
+      stories: many(
+        "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 ORDER BY score DESC,e.id DESC",
+      ),
+    };
+  if (["like", "verify", "submit", "status"].includes(route) && !me) {
+    res.statusCode = 401;
+    return invalid("Sign in to continue.");
+  }
+  if (route === "like") {
+    const story = clean(data.story, 64);
+    if (
+      !/^sample-[0-5]$/.test(story) &&
+      !(
+        /^video-\d+$/.test(story) &&
+        one(
+          "SELECT id FROM entries WHERE id=? AND status='Approved'",
+          Number(story.slice(6)),
+        )
+      )
+    )
+      return invalid("Video unavailable.");
+    run(
+      data.liked
+        ? "INSERT OR IGNORE INTO likes(customer,story) VALUES(?,?)"
+        : "DELETE FROM likes WHERE customer=? AND story=?",
+      me.id,
+      story,
+    );
+    return { liked: !!data.liked };
+  }
+  return api(route, data, req.headers.authorization || "", me);
+}
+
+function api(route, data, key, me) {
   const now = new Date(),
     today = new Date(+now + 3600000).toISOString().slice(0, 10);
   if (route === "restaurants") return register(data);
@@ -75,14 +212,17 @@ function api(route, data, key) {
       code,
     );
     if (!row) return invalid("Check your purchase code.");
-    const entry = one("SELECT status FROM entries WHERE code=?", code);
-    if (route === "status") return entry || invalid("No video submitted yet.");
+    const entry = one("SELECT status,customer FROM entries WHERE code=?", code);
+    if (route === "status")
+      return entry?.customer === me.id
+        ? { status: entry.status }
+        : invalid("No submission on this account.");
     if (entry) return invalid("Already submitted. Choose Check status.");
     if (today < row.start || today > row.end)
       return invalid("This campaign is closed.");
     if (route === "verify") return { campaign: row };
     const url = video(data.url),
-      email = clean(data.email, 160).toLowerCase();
+      email = me.email;
     if (!url)
       return invalid(
         "Use a direct TikTok video, Instagram Reel or YouTube link.",
@@ -99,12 +239,13 @@ function api(route, data, key) {
       );
     if (
       !run(
-        "INSERT OR IGNORE INTO entries(code,url,email,published,created) VALUES(?,?,?,?,?)",
+        "INSERT OR IGNORE INTO entries(code,url,email,published,created,customer) VALUES(?,?,?,?,?,?)",
         code,
         url,
         email,
         data.published,
         now.toISOString(),
+        me.id,
       ).changes
     )
       return invalid("That video or code has already been used.");
@@ -281,13 +422,20 @@ const server = createServer(async (req, res) => {
         return reply(400, { error: "Invalid submission." });
       }
       if (!data || typeof data !== "object") return reply(400, {});
-      const result = api(file.slice(4), data, req.headers.authorization || "");
-      return reply(result.error ? 400 : 200, result);
+      const result = await customerApi(file.slice(4), data, req, res);
+      return reply(
+        result.error ? (res.statusCode === 401 ? 401 : 400) : 200,
+        result,
+      );
     }
     if (!["GET", "HEAD"].includes(req.method)) return reply(405, {});
-    const asset = /^assets\/[a-zA-Z0-9_-]+\.(js|css|jpg|svg)$/.test(file);
+    const asset = /^assets\/[a-zA-Z0-9_-]+\.(js|css|jpg|svg|mp4)$/.test(file);
     const page = [
       "index.html",
+      "discover",
+      "profile",
+      "restaurant",
+      "trending",
       "campaigns",
       "dashboard",
       "explore.html",
@@ -302,6 +450,24 @@ const server = createServer(async (req, res) => {
     const target = path.join(__dirname, "dist", name);
     const stat = statSync(target, { throwIfNoEntry: false });
     if (!stat?.isFile()) return reply(404, {});
+    const range =
+      name.endsWith(".mp4") && req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+    if (range) {
+      const start = Number(range[1]),
+        end = Math.min(Number(range[2] || stat.size - 1), stat.size - 1);
+      if (start > end) return reply(416, {});
+      res.writeHead(206, {
+        "Content-Type": "video/mp4",
+        "Accept-Ranges": "bytes",
+        "Content-Range": "bytes " + start + "-" + end + "/" + stat.size,
+        "Content-Length": end - start + 1,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      });
+      if (req.method === "HEAD") return res.end();
+      return createReadStream(target, { start, end })
+        .on("error", () => res.destroy())
+        .pipe(res);
+    }
     res.writeHead(200, {
       "Content-Type": types[name.split(".").pop()],
       "Content-Length": stat.size,

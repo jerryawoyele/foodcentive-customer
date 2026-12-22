@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, Form, Icon, CopyCode } from "./ui";
-import dish from "../dish0.jpg";
+import { api, Icon } from "./ui";
+
 import "./theme.css";
 const Join = lazy(() => import("./Join"));
 const Owner = lazy(() => import("./Owner"));
@@ -11,169 +11,128 @@ const route =
     : location.pathname === "/explore.html"
       ? "/campaigns"
       : location.pathname;
-function Register() {
-  const [saved, setSaved] = useState<{ key: string; reference: string }>();
-  return (
-    <div className="split">
-      <section className="spread">
-        <div className="eyebrow">For restaurants · Lagos</div>
-        <h1>
-          Get Lagos
-          <br />
-          <em>
-            talking about
-            <br />
-            your food.
-          </em>
-        </h1>
-        <p>Launch a campaign and reward diners for sharing video reviews.</p>
-        <div className="platter">
-          <img
-            src={dish}
-            alt="Jollof rice, grilled chicken and plantain"
-            fetchPriority="high"
-          />
-          <span className="stamp">
-            ALL OF
-            <br />
-            LAGOS
-          </span>
-        </div>
-      </section>
-      <article>
-        {saved ? (
-          <div role="status">
-            <div className="eyebrow">{saved.reference}</div>
-            <h2>Application received</h2>
-            <p>
-              Save this private sign-in key now. It’s shown once. Keep it
-              separate from diner codes.
-            </p>
-            <CopyCode value={saved.key} />
-            <p>Campaigns become available after your restaurant is approved.</p>
-            <a className="pill" href="/dashboard">
-              Restaurant dashboard ↗
-            </a>
-          </div>
-        ) : (
-          <Form
-            submit={async (values) =>
-              setSaved(
-                await api<{ key: string; reference: string }>(
-                  "restaurants",
-                  values,
-                ),
-              )
-            }
-          >
-            <h2>Register your restaurant</h2>
-            <p>
-              Already registered? <a href="/dashboard">Sign in</a>
-            </p>
-            <label>
-              Restaurant name
-              <input
-                required
-                name="restaurant"
-                autoComplete="organization"
-                maxLength={100}
-                placeholder="Restaurant or branch name"
-              />
-            </label>
-            <div className="pair">
-              <label>
-                Area in Lagos
-                <input
-                  required
-                  name="area"
-                  maxLength={80}
-                  placeholder="Epe, Ikeja, Lekki…"
-                />
-              </label>
-              <label>
-                Contact name
-                <input
-                  required
-                  name="contact"
-                  autoComplete="name"
-                  maxLength={80}
-                  placeholder="Owner or manager"
-                />
-              </label>
-            </div>
-            <label>
-              Phone number
-              <input
-                required
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                maxLength={24}
-                placeholder="0801 234 5678"
-              />
-            </label>
-            <label>
-              Email address
-              <input
-                required
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={160}
-                placeholder="you@restaurant.com"
-              />
-            </label>
-            <small>
-              By registering, you agree that FoodCentive can store these details
-              and contact you about your application.
-            </small>
-            <button>Register restaurant →</button>
-          </Form>
-        )}
-      </article>
-    </div>
-  );
-}
+import { useEffect, useRef } from "react";
+import { Customer, Profile, type User } from "./Customer";
+import Browse from "./Browse";
+import "./customer.css";
+const Register = lazy(() => import("./Register"));
+const restaurant = ["/restaurant", "/dashboard"].includes(route);
+const links = restaurant
+  ? [
+      ["/restaurant", "Register"],
+      ["/dashboard", "Dashboard"],
+    ]
+  : [
+      ["/", "Trending"],
+      ["/discover", "Discover"],
+      ["/campaigns", "Campaigns"],
+      ["/profile", "Profile"],
+    ];
 function App() {
+  const [user, setUser] = useState<User | null>(),
+    [error, setError] = useState("");
+  const modal = useRef<HTMLDialogElement>(null);
+  const pending = useRef(new Set<string>());
+  useEffect(() => {
+    if (!restaurant)
+      api<{ user: User | null }>("profile")
+        .then((r) => setUser(r.user))
+        .catch(() => {
+          setUser(null);
+          setError("Unable to load your account. Refresh to try again.");
+        });
+  }, []);
+  function prompt() {
+    modal.current?.showModal();
+  }
+  async function like(story: string) {
+    if (!user) return prompt();
+    if (pending.current.has(story)) return;
+    pending.current.add(story);
+    try {
+      const liked = !user.likes.includes(story);
+      await api("like", { story, liked });
+      setUser(
+        (u) =>
+          u && {
+            ...u,
+            likes: liked
+              ? [...u.likes, story]
+              : u.likes.filter((id) => id !== story),
+          },
+      );
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      pending.current.delete(story);
+    }
+  }
   return (
-    <>
+    <Customer.Provider value={{ user, prompt, like }}>
       <header>
-        <a className="brand" href="/">
+        <a className="brand" href={restaurant ? "/restaurant" : "/"}>
           <img src="/favicon.svg" width="36" height="36" alt="" />
           FoodCentive
         </a>
-        <nav>
-          {[
-            ["/", "Register"],
-            ["/campaigns", "Campaigns"],
-            ["/dashboard", "Dashboard"],
-          ].map(([url, label]) => (
+        <nav aria-label={restaurant ? "Restaurant" : "Customer"}>
+          {links.map(([url, label]) => (
             <a
-              href={url}
               key={url}
-              aria-current={route === url ? "page" : undefined}
+              href={url}
+              aria-current={
+                url ===
+                (route === "/trending" || route === "/index.html" ? "/" : route)
+                  ? "page"
+                  : undefined
+              }
             >
               <Icon name={label} />
               <span>{label}</span>
             </a>
           ))}
         </nav>
-        <span className="location">
-          <Icon name="Pin" /> Lagos, NG
-        </span>
+        <a className="switch" href={restaurant ? "/" : "/restaurant"}>
+          {restaurant ? "Customer" : "Restaurant"} ↗
+        </a>
       </header>
-      <main>
-        <Suspense fallback={<p role="status">Loading…</p>}>
-          {route === "/dashboard" ? (
+      <main
+        className={
+          route === "/" || route === "/trending" || route === "/index.html"
+            ? "trending"
+            : ""
+        }
+      >
+        {error && <p role="alert">{error}</p>}
+        <Suspense fallback={<p>Loading…</p>}>
+          {route === "/restaurant" ? (
+            <Register />
+          ) : route === "/dashboard" ? (
             <Owner />
           ) : route === "/campaigns" ? (
             <Join />
+          ) : route === "/profile" ? (
+            <Profile />
           ) : (
-            <Register />
+            <Browse discover={route === "/discover"} />
           )}
         </Suspense>
       </main>
-    </>
+      <dialog aria-labelledby="prompt-title" ref={modal}>
+        <h2 id="prompt-title">Sign in to continue</h2>
+        <p>
+          Like videos and join restaurant campaigns with a customer account.
+        </p>
+        <a className="pill" href="/profile">
+          Sign in
+        </a>
+        <a className="pill secondary" href="/profile?register">
+          Register
+        </a>
+        <button className="dismiss" onClick={() => modal.current?.close()}>
+          Keep browsing
+        </button>
+      </dialog>
+    </Customer.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

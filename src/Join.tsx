@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { Customer } from "./Customer";
+import { useContext, useEffect, useState } from "react";
 import { api, Icon, Details, Form, type Listing } from "./ui";
 export default function Join() {
+  const { user, prompt } = useContext(Customer);
   const [list, setList] = useState<Listing[]>(),
     [query, setQuery] = useState(""),
     [failed, setFailed] = useState(false);
@@ -32,87 +34,96 @@ export default function Join() {
           submit its link during the campaign.
         </p>
       </section>
-      <article>
-        {purchase ? (
-          <Form
-            key="video"
-            submit={async (values) => {
-              await api("submit", { ...values, code: purchase.code });
-              setMessage(
-                "Video submitted for review. Keep your purchase code to check the status.",
-              );
-              setPurchase(undefined);
-            }}
-          >
-            <div className="eyebrow">
-              Purchase verified · {purchase.campaign.restaurant}
-            </div>
-            <Details item={purchase.campaign} />
-            <label>
-              Your email
-              <input type="email" required name="email" />
-            </label>
-            <label>
-              Public TikTok, Instagram Reel or YouTube link
-              <input type="url" required name="url" placeholder="https://" />
-            </label>
-            <label>
-              Original publication date in Lagos
-              <input
-                type="date"
-                required
-                name="published"
-                min={purchase.campaign.start}
-                max={purchase.campaign.end}
-              />
-            </label>
-            <button>Submit video</button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setPurchase(undefined)}
-            >
-              Change code
-            </button>
-          </Form>
+      <article id="join">
+        {!user ? (
+          <button onClick={prompt}>Join a campaign</button>
         ) : (
-          <Form
-            key="code"
-            submit={async ({ code }, action) => {
-              setMessage("");
-              if (action === "status")
-                setMessage(
-                  "Entry status · " +
-                    (await api<{ status: string }>("status", { code })).status,
-                );
-              else
-                setPurchase({
-                  code,
-                  campaign: (
-                    await api<{ campaign: Listing }>("verify", { code })
-                  ).campaign,
-                });
-            }}
-          >
-            <label>
-              Purchase code
-              <input
-                required
-                name="code"
-                maxLength={16}
-                autoComplete="off"
-                placeholder="Enter your restaurant code"
-              />
-            </label>
-            <div className="actions">
-              <button>Verify purchase</button>
-              <button className="secondary" value="status">
-                Check status
-              </button>
-            </div>
-          </Form>
+          <>
+            {purchase ? (
+              <Form
+                key="video"
+                submit={async (values) => {
+                  await api("submit", { ...values, code: purchase.code });
+                  setMessage(
+                    "Video submitted for review. Keep your purchase code to check the status.",
+                  );
+                  setPurchase(undefined);
+                }}
+              >
+                <div className="eyebrow">
+                  Purchase verified · {purchase.campaign.restaurant}
+                </div>
+                <Details item={purchase.campaign} />
+                <p>Submitting as {user?.email}</p>
+                <label>
+                  Public TikTok, Instagram Reel or YouTube link
+                  <input
+                    type="url"
+                    required
+                    name="url"
+                    placeholder="https://"
+                  />
+                </label>
+                <label>
+                  Original publication date in Lagos
+                  <input
+                    type="date"
+                    required
+                    name="published"
+                    min={purchase.campaign.start}
+                    max={purchase.campaign.end}
+                  />
+                </label>
+                <button>Submit video</button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setPurchase(undefined)}
+                >
+                  Change code
+                </button>
+              </Form>
+            ) : (
+              <Form
+                key="code"
+                submit={async ({ code }, action) => {
+                  setMessage("");
+                  if (action === "status")
+                    setMessage(
+                      "Entry status · " +
+                        (await api<{ status: string }>("status", { code }))
+                          .status,
+                    );
+                  else
+                    setPurchase({
+                      code,
+                      campaign: (
+                        await api<{ campaign: Listing }>("verify", { code })
+                      ).campaign,
+                    });
+                }}
+              >
+                <label>
+                  Purchase code
+                  <input
+                    required
+                    name="code"
+                    maxLength={16}
+                    autoComplete="off"
+                    placeholder="Enter your restaurant code"
+                  />
+                </label>
+                <div className="actions">
+                  <button>Verify purchase</button>
+                  <button className="secondary" value="status">
+                    Check status
+                  </button>
+                </div>
+              </Form>
+            )}
+            {message && <p role="status">{message}</p>}
+          </>
         )}
-        {message && <p role="status">{message}</p>}
       </article>
       <h2>Active campaigns</h2>
       <div className="search">
@@ -144,6 +155,17 @@ export default function Join() {
               {c.restaurant} · {c.area}
             </div>
             <Details item={c} />
+            <button
+              onClick={() =>
+                user
+                  ? document
+                      .querySelector<HTMLInputElement>('[name="code"]')
+                      ?.focus()
+                  : prompt()
+              }
+            >
+              Join campaign
+            </button>
           </article>
         ))
       )}

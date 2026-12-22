@@ -1,0 +1,369 @@
+import { useContext, useEffect, useRef, useState } from "react";
+import { Customer, Heart } from "./Customer";
+import { api, Icon } from "./ui";
+type Store = { ref: string; restaurant: string; area: string };
+type Story = Store & { id: number; title: string; url: string; score: number };
+type Catalog = { restaurants: Store[]; stories: Story[] };
+const images = import.meta.glob<string>("../dish*.jpg", {
+  eager: true,
+  import: "default",
+});
+const clips = import.meta.glob<string>("../reel*.mp4", {
+  eager: true,
+  import: "default",
+});
+const samples = [
+  "Ember Kitchen",
+  "Stack House",
+  "Wrap District",
+  "Slice Club",
+  "Suya Spot",
+  "Leaf & Lime",
+].map((restaurant, id) => ({
+  restaurant,
+  id,
+  ref: "sample-" + id,
+  area: "Lagos",
+  url: "",
+  score: 0,
+  title: [
+    "Smoky Jollof & Chicken",
+    "Double Smash Burger",
+    "Chicken Shawarma",
+    "Pepperoni Pizza",
+    "Spicy Beef Suya",
+    "Avocado Chicken Bowl",
+  ][id],
+}));
+const categories = [
+  "All meals",
+  "Rice",
+  "Burgers",
+  "Shawarma",
+  "Pizza",
+  "Suya",
+  "Salads",
+];
+const prices = [5500, 6200, 3500, 8500, 4200, 5800];
+const key = (s: Story) => (s.url ? "video-" + s.id : s.ref);
+const photo = (s: Story) => images["../dish" + s.id + ".jpg"];
+const storeLink = (s: Store) =>
+  "/discover?restaurant=" + encodeURIComponent(s.ref);
+const query = new URLSearchParams(location.search);
+function Reel({ story: s, active }: { story: Story; active: boolean }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false),
+    [details, setDetails] = useState(false);
+  useEffect(() => {
+    const clip = video.current;
+    if (!active) {
+      setPlaying(false);
+      setDetails(false);
+    } else if (clip && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      clip.play().catch(() => {});
+  }, [active]);
+  return (
+    <section className="reel" aria-label={s.title} aria-hidden={!active}>
+      {s.url ? (
+        <div className="external">
+          <div className="eyebrow">Campaign video · {s.area}</div>
+          <h2>{s.title}</h2>
+          <a className="pill" href={s.url} target="_blank" rel="noreferrer">
+            Watch on {new URL(s.url).hostname.replace("www.", "")} ↗
+          </a>
+        </div>
+      ) : (
+        <>
+          <img className="ambient" src={photo(s)} alt="" loading="lazy" />
+          {active ? (
+            <video
+              ref={video}
+              src={clips["../reel" + s.id + ".mp4"]}
+              playsInline
+              muted
+              loop
+              preload="none"
+              poster={photo(s)}
+              onPlay={() => setPlaying(true)}
+              onPause={() => setPlaying(false)}
+            />
+          ) : (
+            <img className="still" src={photo(s)} alt="" loading="lazy" />
+          )}
+          <button
+            className="play"
+            aria-label={playing ? "Pause video" : "Play video"}
+            onClick={() => {
+              const v = video.current;
+              if (v) v.paused ? v.play().catch(() => {}) : v.pause();
+            }}
+          >
+            {!playing && active ? "▶" : ""}
+          </button>
+          <span className="sample">Sample story</span>
+        </>
+      )}
+      <div className="reelbar">
+        {details && (
+          <div className="more">
+            <h3>{s.title}</h3>
+            <p>
+              {s.url
+                ? "Approved campaign entry"
+                : [
+                    "The rice tastes properly smoky. Get extra plantain!",
+                    "Crispy edges, soft bun. Worth the mess.",
+                    "The garlic sauce made this wrap.",
+                    "Big slices with a lovely thin crust.",
+                    "Ask for extra onions and yaji.",
+                    "Fresh greens and a generous scoop of avocado.",
+                  ][s.id]}
+            </p>
+            <a href={storeLink(s)}>View restaurant ↗</a>
+          </div>
+        )}
+        <button
+          className="kitchen"
+          aria-expanded={details}
+          onClick={() => setDetails(!details)}
+        >
+          {s.restaurant}
+          <span>{details ? "⌄" : "⌃"}</span>
+        </button>
+        <Heart story={key(s)} />
+      </div>
+    </section>
+  );
+}
+function Feed({ items }: { items: Story[] }) {
+  const reels = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  function jump(i: number, instant = false) {
+    const el = reels.current;
+    if (el)
+      el.scrollTo({
+        top: Math.min(items.length - 1, Math.max(0, i)) * el.clientHeight,
+        behavior:
+          instant || matchMedia("(prefers-reduced-motion: reduce)").matches
+            ? "instant"
+            : "smooth",
+      });
+  }
+  useEffect(() => {
+    const start = items.findIndex((s) => key(s) === query.get("story"));
+    if (start > 0) {
+      jump(start, true);
+      setIndex(start);
+    }
+    function arrows(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+        e.preventDefault();
+        const el = reels.current!;
+        jump(
+          Math.round(el.scrollTop / el.clientHeight) +
+            (e.key.endsWith("Up") ? -1 : 1),
+        );
+      }
+    }
+    window.addEventListener("keydown", arrows);
+    return () => window.removeEventListener("keydown", arrows);
+  }, []);
+  if (!items.length)
+    return (
+      <p>
+        No videos here yet. <a href="/">See Trending</a>
+      </p>
+    );
+  return (
+    <div className="stage">
+      <div
+        className="reels"
+        ref={reels}
+        aria-label="Review feed"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setIndex(
+            Math.max(
+              0,
+              Math.min(
+                items.length - 1,
+                Math.round(el.scrollTop / el.clientHeight),
+              ),
+            ),
+          );
+        }}
+      >
+        {items.map((s, i) => (
+          <Reel story={s} key={key(s)} active={index === i} />
+        ))}
+      </div>
+      <div className="rocker">
+        <button
+          aria-label="Previous review"
+          disabled={!index}
+          onClick={() => jump(index - 1)}
+        >
+          ↑
+        </button>
+        <small>
+          {index + 1} / {items.length}
+        </small>
+        <button
+          aria-label="Next review"
+          disabled={index === items.length - 1}
+          onClick={() => jump(index + 1)}
+        >
+          ↓
+        </button>
+      </div>
+    </div>
+  );
+}
+export default function Browse({ discover }: { discover: boolean }) {
+  const { user } = useContext(Customer);
+  const [catalog, setCatalog] = useState<Catalog>(),
+    [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState(""),
+    [category, setCategory] = useState(0),
+    [sort, setSort] = useState("");
+  useEffect(() => {
+    api<Catalog>("browse")
+      .then(setCatalog)
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed)
+    return (
+      <p role="alert">
+        Unable to load restaurants. <a href={location.href}>Retry</a>
+      </p>
+    );
+  if (!catalog || (query.has("liked") && user === undefined))
+    return <p role="status">Loading restaurants…</p>;
+  const stories = [...catalog.stories, ...samples];
+  if (!discover)
+    return (
+      <Feed
+        items={
+          query.has("liked")
+            ? stories.filter((s) => user?.likes.includes(key(s)))
+            : stories
+        }
+      />
+    );
+  const stores = [...catalog.restaurants, ...samples];
+  const store = stores.find((s) => s.ref === query.get("restaurant"));
+  const match = (s: Store) =>
+    [
+      s.restaurant,
+      s.area,
+      ...stories.filter((x) => x.ref === s.ref).map((x) => x.title),
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()) &&
+    (!category || s.ref === "sample-" + (category - 1));
+  const restaurants = stores.filter(match);
+  const meals = stories.filter(
+    (s) => (!store || s.ref === store.ref) && match(s),
+  );
+  if (sort === "price")
+    meals.sort(
+      (a, b) =>
+        (a.url ? Infinity : prices[a.id]) - (b.url ? Infinity : prices[b.id]),
+    );
+  if (sort === "name") meals.sort((a, b) => a.title.localeCompare(b.title));
+  return (
+    <div className="directory">
+      {store ? (
+        <section className="banner">
+          <a href="/discover">← All restaurants</a>
+          <h1>{store.restaurant}</h1>
+          <p>
+            {store.area} ·{" "}
+            {store.ref.startsWith("sample-")
+              ? "Sample restaurant"
+              : "Lagos State"}
+          </p>
+          <a href="/campaigns">Browse campaigns ↗</a>
+        </section>
+      ) : (
+        <>
+          <div className="search">
+            <Icon name="Search" />
+            <input
+              type="search"
+              aria-label="Search meals or restaurants"
+              placeholder="Search meals or restaurants"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <div className="chips">
+            {categories.map((c, i) => (
+              <button
+                key={c}
+                aria-pressed={category === i}
+                onClick={() => setCategory(i)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <h2>Restaurants in Lagos</h2>
+          <div className="shops">
+            {restaurants.map((s) => (
+              <a key={s.ref} href={storeLink(s)}>
+                <b>
+                  {s.restaurant
+                    .split(" ")
+                    .map((x) => x[0])
+                    .join("")
+                    .slice(0, 2)}
+                </b>
+                <span>
+                  {s.restaurant}
+                  <small>
+                    {s.ref.startsWith("sample-") ? "Sample restaurant" : s.area}
+                  </small>
+                </span>
+                ↗
+              </a>
+            ))}
+          </div>
+          {!restaurants.length && <p>No restaurants match your search.</p>}
+        </>
+      )}
+      <div className="sort">
+        <h2>{store ? "Video reviews" : "Popular foods"}</h2>
+        <select
+          aria-label="Sort meals"
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="">Trending</option>
+          <option value="price">Lowest price</option>
+          <option value="name">A–Z</option>
+        </select>
+      </div>
+      <div className="foods">
+        {meals.map((s) => (
+          <article key={key(s)}>
+            <a href={"/?story=" + key(s)}>
+              {s.url ? (
+                <div className="poster">Campaign video ↗</div>
+              ) : (
+                <img src={photo(s)} loading="lazy" alt="" />
+              )}
+              <h3>{s.title}</h3>
+            </a>
+            <Heart story={key(s)} />
+            <a href={storeLink(s)}>{s.restaurant}</a>
+            {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
+          </article>
+        ))}
+      </div>
+      {!meals.length && <p>No videos available yet.</p>}
+    </div>
+  );
+}

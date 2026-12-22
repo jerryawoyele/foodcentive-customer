@@ -76,7 +76,7 @@ export default function Owner() {
             </label>
             <button>Sign in</button>
             <p>
-              New here? <a href="/">Register your restaurant</a>
+              New here? <a href="/restaurant">Register your restaurant</a>
             </p>
           </Form>
         </article>

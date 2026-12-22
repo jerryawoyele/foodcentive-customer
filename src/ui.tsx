@@ -120,6 +120,9 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Trending: "M3 17 10 10l4 4 7-9m-7 0h7v7",
+    Discover: "M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5",
+    Profile: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0Z",
     Register:
       "M3 10 5 4h14l2 6M3 10q3 5 6 0 3 5 6 0 3 5 6 0M5 13v7h14v-7M10 20v-5h4v5",
     Campaigns: "M3 9v6h5l12 5V4L8 9H3ZM8 9v6m-3 0 2 6h3l-2-6",
