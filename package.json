@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.cjs",
-    "test": "npm run build && node test.cjs",
+    "test": "npm run build && node vercel-test.cjs && node test.cjs",
     "build": "tsc && vite build",
     "dev": "vite"
   },

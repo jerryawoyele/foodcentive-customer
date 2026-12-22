@@ -1,3 +1,6 @@
 *.cjs
 README.md
 FoodCentive-Customer.html
+
+*.sqlite*
+.env*

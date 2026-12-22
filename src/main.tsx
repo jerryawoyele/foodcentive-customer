@@ -36,8 +36,14 @@ function App() {
   const pending = useRef(new Set<string>());
   useEffect(() => {
     if (!restaurant)
-      api<{ user: User | null }>("profile")
-        .then((r) => setUser(r.user))
+      api<{ user: User | null; offline?: boolean }>("profile")
+        .then((r) => {
+          setUser(r.user);
+          if (r.offline)
+            setError(
+              "Preview mode. Only sample content is available while the service is offline.",
+            );
+        })
         .catch(() => {
           setUser(null);
           setError("Unable to load your account. Refresh to try again.");

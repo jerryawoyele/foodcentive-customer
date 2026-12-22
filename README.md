@@ -38,3 +38,10 @@ Configure a CDN in front of this HTTPS origin with these rules.
 - Revalidate HTML, icons and manifest. Route /, /trending, /discover, /profile, /restaurant, /dashboard and /campaigns to the Node origin.
 - Bypass caching for /api/* including errors. Forward Authorization, request bodies and Content-Type without logging private headers or payloads. Apply edge request throttling.
 - Verify the production site by checking repeat requests for the same hashed asset at the edge. Confirm API responses stay no-store.
+## Vercel
+
+Use the repository root and the Vite preset. The Vercel function in api/[action].js handles POST /api/browse, /api/profile and the remaining actions. The route-specific rewrites keep frontend deep links separate from API traffic.
+
+Deploy the included Dockerfile as a single persistent Node API service with a writable volume at /data and HTTPS in front of it. Preserve existing records by migrating the database while the previous service is stopped. The Node process must have write access to the mounted directory. Set FOODCENTIVE_API_ORIGIN in Vercel to the HTTPS origin of that service, without /api or a path. Never point it back to the Vercel frontend. Redeploy after setting it. Use a separate origin and database for previews.
+
+Without an origin, only the bundled sample feed is available. The adapter flags that state with offline=true and refuses updates. Check POST /api/browse and /api/profile with JSON {} after deployment. Both must return HTTP 200 and neither should include offline=true. The production API requires a persistent host. Do not use Vercel temporary storage for SQLite.
