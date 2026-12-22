@@ -72,7 +72,13 @@ server.listen(0, "127.0.0.1", async () => {
     await call("restaurants", { ...data, phone: "+2348012345678" }, "", 400);
     const other = await call("restaurants", { ...data, area: "Ojo" });
     const start = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
-    const campaign = { title: "Rice", terms: "Free drink", start, end: start };
+    const campaign = {
+      title: "Rice",
+      budget: 100000,
+      terms: "Free drink",
+      start,
+      end: start,
+    };
     await call("create", { ...campaign, ref: reference }, "", 400);
     await google("admin@gmail.com");
     const adminCookie = cookie;
@@ -85,8 +91,11 @@ server.listen(0, "127.0.0.1", async () => {
     await decide("restaurants", reference, "reject", 0, 400);
     await decide("restaurants", other.reference, "approve", 0);
     cookie = manager;
+    for (const budget of [0, -1, 0.5, 1000000000, undefined])
+      await call("create", { ...campaign, ref: reference, budget }, "", 400);
     const { id } = await call("create", { ...campaign, ref: reference });
     assert.equal((await call("discover")).campaigns.length, 1);
+    assert.equal((await call("discover")).campaigns[0].budget, 100000);
     cookie = adminCookie;
     await decide("campaigns", id, "pause", false);
     assert.equal((await call("discover")).campaigns.length, 0);
@@ -159,6 +168,7 @@ server.listen(0, "127.0.0.1", async () => {
     const snapshot = await call("admin");
     assert.equal(snapshot.videos.length, 1);
     assert.equal(snapshot.campaigns[0].submissions, 1);
+    assert.equal(snapshot.campaigns[0].budget, 100000);
     await decide("videos", review.id, "reject", "Approved");
     assert.equal((await call("browse")).stories.length, 0);
     await decide("videos", review.id, "approve", "Rejected");

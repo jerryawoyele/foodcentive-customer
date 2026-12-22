@@ -385,11 +385,17 @@ async function api(route, data, key, me) {
         "Enter a title, reward rules and valid dates starting today or later.",
       );
 
+    if (
+      !Number.isSafeInteger(data.budget) ||
+      data.budget < 1 ||
+      data.budget > 999999999
+    )
+      return invalid("Enter a positive whole-naira budget up to ₦999,999,999.");
     const asset = social ? clean(data.asset, 1000) : null;
     if (social && !/^https:\/\/[^\s]+$/i.test(asset))
       return invalid("Use an HTTPS link for the share kit.");
     return one(
-      `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",asset) VALUES($1,$2,$3,$4,$5,$6) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,
+      `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",asset,budget) VALUES($1,$2,$3,$4,$5,$6,$8) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,
       ref,
       title,
       terms,
@@ -397,6 +403,7 @@ async function api(route, data, key, me) {
       end,
       asset,
       me?.id || null,
+      data.budget,
     );
   }
   if (route === "review" && ["Approved", "Rejected"].includes(data.status)) {

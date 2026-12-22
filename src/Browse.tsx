@@ -197,14 +197,116 @@ function Feed({ items }: { items: Story[] }) {
         );
       }
     }
+    const el = reels.current;
+    if (!el) return;
+    const nested = (target: EventTarget | null) => {
+      const panel =
+        target instanceof Element ? target.closest(".reelbar") : null;
+      return panel && panel.scrollHeight > panel.clientHeight;
+    };
+    // Collapse the momentum tail of a trackpad flick into a single page.
+    let distance = 0,
+      last = 0,
+      consumed = false;
+    function wheel(e: WheelEvent) {
+      if (
+        e.ctrlKey ||
+        Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
+        nested(e.target) ||
+        !e.cancelable
+      )
+        return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - last > 160) {
+        distance = 0;
+        consumed = false;
+      }
+      last = now;
+      if (consumed) return;
+      distance +=
+        e.deltaY *
+        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el!.clientHeight : 1);
+      if (Math.abs(distance) < 24) return;
+      consumed = true;
+      jump(current.current + Math.sign(distance));
+    }
+    let settleTimer = 0;
+    let drag:
+      | { x: number; y: number; start: number; time: number; moving: boolean }
+      | undefined;
+    function begin(e: TouchEvent) {
+      if (e.touches.length !== 1 || nested(e.target)) {
+        finish();
+        return;
+      }
+      const t = e.touches[0];
+      drag = {
+        x: t.clientX,
+        y: t.clientY,
+        start: current.current,
+        time: e.timeStamp,
+        moving: false,
+      };
+    }
+    function move(e: TouchEvent) {
+      if (!drag || e.touches.length !== 1 || !e.cancelable) return;
+      const dy = drag.y - e.touches[0].clientY;
+      if (!drag.moving) {
+        if (Math.abs(dy) < 6) return;
+        if (Math.abs(dy) < Math.abs(drag.x - e.touches[0].clientX)) {
+          drag = undefined;
+          return;
+        }
+        drag.moving = true;
+        el!.style.scrollSnapType = "none";
+      }
+      e.preventDefault();
+      const h = el!.clientHeight;
+      el!.scrollTop = drag.start * h + Math.max(-h, Math.min(h, dy));
+    }
+    function finish(e?: TouchEvent) {
+      const swipe = drag;
+      drag = undefined;
+      if (!swipe?.moving) return;
+      const dy =
+        e?.type === "touchend" ? swipe.y - e.changedTouches[0].clientY : 0;
+      const speed =
+        Math.abs(dy) / Math.max(1, (e?.timeStamp || 0) - swipe.time);
+      const advance =
+        Math.abs(dy) > el!.clientHeight * 0.23 ||
+        (Math.abs(dy) > 24 && speed > 0.35);
+      const target = swipe.start + (advance ? Math.sign(dy) : 0);
+      // Keep snapping disabled during the settle animation so the browser
+      // doesn't first jump to the closest edge.
+      jump(target);
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(restore, 650);
+    }
+    function restore() {
+      if (!drag?.moving) el!.style.removeProperty("scroll-snap-type");
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("touchstart", begin, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", finish);
+    el.addEventListener("touchcancel", finish);
+    el.addEventListener("scrollend", restore);
     const resize = new ResizeObserver(() => jump(current.current, true));
     if (reels.current) resize.observe(reels.current);
     window.addEventListener("keydown", arrows);
     return () => {
       resize.disconnect();
+      window.clearTimeout(settleTimer);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("touchstart", begin);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", finish);
+      el.removeEventListener("touchcancel", finish);
+      el.removeEventListener("scrollend", restore);
       window.removeEventListener("keydown", arrows);
     };
-  }, []);
+  }, [items.length]);
   if (!items.length)
     return (
       <p>

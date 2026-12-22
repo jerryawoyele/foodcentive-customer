@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 export type Campaign = {
   asset?: string;
+  budget?: number;
   paused?: boolean;
   id: number;
   title: string;
@@ -101,6 +102,11 @@ export function Details({ item }: { item: Campaign }) {
     <>
       <h3>{item.title}</h3>
       <p>{item.terms}</p>
+      {item.budget && (
+        <p>
+          <strong>₦{item.budget.toLocaleString("en-NG")}</strong> total budget
+        </p>
+      )}
       <small>
         {item.start} – {item.end} · Lagos time
       </small>

@@ -721,9 +721,92 @@ body:has(.trending) {
   padding: 8px;
   min-height: 44px;
 }
-.creator:has(input[name="asset"]) summary {
-  padding: 13px 18px;
-  border-radius: 22px;
+
+body:has(.campaign-modal[open]) {
+  overflow: hidden;
+}
+.campaign-modal {
+  width: min(550px, 94vw);
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  background: var(--paper);
+}
+.modal-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  z-index: 1;
+}
+.modal-head h2 {
+  font-size: clamp(24px, 5vw, 32px);
+  margin: 4px 0 0;
+}
+.campaign-modal .modal-head button {
+  border-radius: 50%;
+  font-size: 26px;
+  width: 44px;
+  flex: none;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  background: white;
+  color: var(--ink);
+}
+.campaign-modal form {
+  padding: 6px 24px 26px;
+}
+.campaign-modal textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--ink);
+}
+.campaign-modal input {
+  min-width: 0;
+  max-width: 100%;
+}
+.campaign-modal .sample-brief {
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  padding: 0;
+  min-height: 44px;
+  margin: 0;
+  font-size: 14px;
+  width: auto;
+}
+.campaign-modal button:not([type]) {
+  margin-top: 20px;
+  width: 100%;
+}
+button.launch-campaign {
+  display: block;
+  margin: 20px 0;
   background: var(--lime);
-  list-style: none;
+  color: var(--ink);
+  padding: 14px 23px;
+}
+.trending .reels {
+  touch-action: pan-y pinch-zoom;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+}
+.trending .reel {
+  flex: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }

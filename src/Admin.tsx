@@ -34,6 +34,7 @@ type Row = {
   submissions: number;
   likes: number;
   title: string;
+  budget?: number;
   terms: string;
   start: string;
   end: string;
@@ -393,8 +394,11 @@ export default function Admin() {
                   <h3>{r.title}</h3>
                   {r.restaurant} · {r.area}
                   <small>
-                    {r.start} – {r.end} · {r.receipts} joins · {r.submissions}{" "}
-                    entries
+                    {r.start} – {r.end} ·{" "}
+                    {r.budget && (
+                      <>₦{r.budget.toLocaleString("en-NG")} budget · </>
+                    )}
+                    {r.receipts} joins · {r.submissions} entries
                   </small>
                   <details>
                     <summary>Reward terms</summary>
