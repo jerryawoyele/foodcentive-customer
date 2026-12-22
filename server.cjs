@@ -59,7 +59,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND google_sub IS NOT NULL",
+          "SELECT id,name,email,google_verified FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
@@ -94,15 +94,21 @@ async function customerApi(route, data, req, res) {
     return { clientId, nonce: hash(nonce) };
   }
   if (route === "admin") return adminApi(me, data, res);
-  if (route === "google") {
+  if (route === "email-start")
+    return require("./email.cjs").requestCode(data, req, res);
+  if (route === "google" || route === "email-confirm") {
     const challenge = /(?:^|;\s*)fc_nonce=([\w-]+)/.exec(
       req.headers.cookie || "",
     )?.[1];
     const user =
-      challenge && (await identify(data.credential, hash(challenge)));
+      route === "email-confirm"
+        ? await require("./email.cjs").verifyCode(data, req)
+        : challenge && (await identify(data.credential, hash(challenge)));
     if (!user)
       return invalid(
-        "Google sign-in failed or this account is unavailable. Try again.",
+        route === "email-confirm"
+          ? "Invalid or expired code. Try again or request a new code."
+          : "Google sign-in failed or this account is unavailable. Try again.",
       );
     const id = user.id,
       now = Date.now();
@@ -113,16 +119,18 @@ async function customerApi(route, data, req, res) {
       digest,
     );
     await run(
-      "INSERT INTO sessions(digest,customer,expires,google_verified) VALUES($1,$2,$3,$4)",
+      "INSERT INTO sessions(digest,customer,expires,google_verified,email_verified) VALUES($1,$2,$3,$4,$5)",
       hash(next),
       id,
       now + 604800000,
       user.authoritative,
+      route === "email-confirm",
     );
     cookie(next, 604800);
     res.setHeader("Set-Cookie", [
       res.getHeader("Set-Cookie"),
-      "fc_nonce=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/" +
+      (route === "email-confirm" ? "fc_email" : "fc_nonce") +
+        "=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/" +
         (process.env.VERCEL || req.socket?.encrypted ? "; Secure" : ""),
     ]);
     return { signedIn: true };

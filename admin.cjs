@@ -66,6 +66,12 @@ async function adminApi(user, data, res) {
       return { error: "This record has changed. Refresh and try again." };
     return { saved: true };
   }
+  const { version } = await one(
+    "SELECT version::text AS version FROM admin_revision WHERE singleton",
+  );
+  const revision =
+    version + "-" + new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  if (data.revision === revision) return { unchanged: true };
   const [restaurants, customers, campaigns, videos, events] = await Promise.all(
     [
       many(
@@ -91,6 +97,7 @@ async function adminApi(user, data, res) {
     campaigns,
     videos,
     events,
+    revision,
     actor: user.id,
     today: new Date(Date.now() + 3600000).toISOString().slice(0, 10),
   };

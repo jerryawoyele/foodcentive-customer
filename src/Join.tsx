@@ -1,3 +1,4 @@
+import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
 import { Customer } from "./Customer";
 import { api, Details, Form, Loader, type Listing } from "./ui";
@@ -18,6 +19,7 @@ async function compress(file: File) {
   return result;
 }
 export default function Join() {
+  const [published, notify] = useState(false);
   const { user, prompt } = useContext(Customer);
   const [list, set] = useState<Listing[]>(),
     [error, fail] = useState("");
@@ -35,6 +37,23 @@ export default function Join() {
         <h1>Campaigns</h1>Choose a brief, share your video and track it in
         Profile.
       </section>
+      {user?.admin && (
+        <>
+          <Creator
+            social
+            save={async (v) => {
+              await api("social", v);
+              notify(true);
+            }}
+          />
+          {published && (
+            <p role="status">
+              Campaign published.{" "}
+              <a href="/admin#campaigns">Manage campaigns →</a>
+            </p>
+          )}
+        </>
+      )}
       {!list.length && <article>No active campaigns right now.</article>}
       {list.map((c) => {
         const proof = user?.joins.find((j) => j.campaign === c.id),
@@ -42,7 +61,7 @@ export default function Join() {
         const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
         async function send(route: string, v: object) {
           await api(route, { id: c.id, ...v });
-          history.replaceState(null,"","/campaigns#item-" + c.id);
+          history.replaceState(null, "", "/campaigns#item-" + c.id);
           location.reload();
         }
         return (

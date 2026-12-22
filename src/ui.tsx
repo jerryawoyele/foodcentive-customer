@@ -131,6 +131,7 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4",
     Up: "M6 15l6-6 6 6",
     Down: "M6 9l6 6 6-6",
     Back: "M20 12H4m7-7-7 7 7 7",

@@ -50,7 +50,11 @@ type Row = {
   category: string;
   target: string;
 };
-type Snapshot = Record<Section, Row[]> & { actor: number; today: string };
+type Snapshot = Record<Section, Row[]> & {
+  revision: string;
+  actor: number;
+  today: string;
+};
 type Change = {
   category: Section;
   target: string | number;
@@ -98,7 +102,9 @@ const explanations: Record<string, string> = {
 export default function Admin() {
   const { user } = useContext(Customer);
   const [data, setData] = useState<Snapshot>(),
-    [tab, setTab] = useState<Section>("restaurants");
+    [tab, setTab] = useState<Section>(
+      location.hash === "#campaigns" ? "campaigns" : "restaurants",
+    );
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("All"),
     [page, setPage] = useState(0);
@@ -107,10 +113,20 @@ export default function Admin() {
     [notice, setNotice] = useState("");
   const [change, setChange] = useState<Change>();
   const dialog = useRef<HTMLDialogElement>(null);
-  async function load(action?: Change) {
-    setBusy(true);
-    setError("");
-    setNotice("");
+
+  const generation = useRef(0),
+    pending = useRef(false),
+    revision = useRef(""),
+    [delayed, warn] = useState(false);
+  async function load(action?: Change, background = false) {
+    if (background && (pending.current || document.hidden)) return;
+    const request = ++generation.current;
+    pending.current = true;
+    if (!background) {
+      setBusy(true);
+      setError("");
+      setNotice("");
+    }
     try {
       if (action) {
         await api("admin", action);
@@ -119,16 +135,48 @@ export default function Admin() {
         );
         dialog.current?.close();
       }
-      setData(await api<Snapshot>("admin"));
+      const snapshot = await api<Snapshot | { unchanged: true }>(
+        "admin",
+        background ? { revision: revision.current } : {},
+      );
+      if (request !== generation.current) return;
+      if (!("unchanged" in snapshot)) {
+        revision.current = snapshot.revision;
+        setData(snapshot);
+      }
+      warn(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please retry.");
-      dialog.current?.close();
+      if (request !== generation.current) return;
+      const message = e instanceof Error ? e.message : "Please retry.";
+      if (
+        message === "Administrator access required." ||
+        message === "Please sign in."
+      ) {
+        location.reload();
+        return;
+      }
+      warn(true);
+      if (!background) {
+        setError(message);
+        dialog.current?.close();
+      }
     } finally {
-      setBusy(false);
+      if (request === generation.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   }
   useEffect(() => {
-    if (user?.admin) void load();
+    if (!user?.admin) return;
+    void load();
+    const sync = () => void load(undefined, true);
+    const timer = setInterval(sync, 5000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [user?.admin]);
   if (user === undefined) return <Loader />;
   if (!user?.admin)
@@ -199,9 +247,18 @@ export default function Admin() {
           <div className="eyebrow">FoodCentive · Admin</div>
           <h1>Dashboard</h1>
         </div>
-        <button disabled={busy} onClick={() => load()}>
-          {busy ? "Updating…" : "Refresh"}
-        </button>
+        <div className="admin-sync">
+          <small>{delayed ? "Reconnecting…" : "Auto-updates every 5s"}</small>
+          <button
+            className="sync-button"
+            aria-label="Refresh dashboard"
+            title="Refresh dashboard"
+            disabled={busy}
+            onClick={() => load()}
+          >
+            <Icon name="Refresh" />
+          </button>
+        </div>
       </div>
       <div className="admin-tabs">
         {sections.map((s) => (

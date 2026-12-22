@@ -33,3 +33,22 @@ ALTER TABLE receipts ADD COLUMN IF NOT EXISTS purchased TEXT;
 ALTER TABLE receipts ADD COLUMN IF NOT EXISTS decision TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS one_join ON receipts(campaign,buyer) WHERE buyer IS NOT NULL AND decision <> 'Rejected';
 CREATE UNIQUE INDEX IF NOT EXISTS one_photo ON receipts(receipt) WHERE photo IS NOT NULL AND decision <> 'Rejected';
+
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE TABLE IF NOT EXISTS email_codes(email TEXT PRIMARY KEY,challenge TEXT UNIQUE NOT NULL,verifier TEXT NOT NULL,expires BIGINT NOT NULL,tries INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS email_limits(bucket TEXT PRIMARY KEY, until_ms BIGINT NOT NULL,hits INTEGER NOT NULL);
+
+CREATE TABLE IF NOT EXISTS admin_revision(singleton BOOLEAN PRIMARY KEY DEFAULT TRUE,version BIGINT NOT NULL DEFAULT 0);
+INSERT INTO admin_revision DEFAULT VALUES ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION bump_admin_revision() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ UPDATE admin_revision SET version=version+1 WHERE singleton;
+ RETURN NULL;
+END $$;
+DO $$
+DECLARE rel text;
+BEGIN
+ FOREACH rel IN ARRAY ARRAY['owners','customers','campaigns','receipts','entries','likes','admin_events'] LOOP
+ EXECUTE format('CREATE OR REPLACE TRIGGER admin_change AFTER INSERT OR UPDATE OR DELETE ON %I FOR EACH STATEMENT EXECUTE FUNCTION bump_admin_revision()', rel);
+ END LOOP;
+END $$;

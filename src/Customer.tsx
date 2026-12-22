@@ -1,3 +1,4 @@
+import EmailSignIn from "./EmailSignIn";
 import { Loader } from "./ui";
 import { createContext, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
@@ -49,7 +50,7 @@ function ManageRestaurant() {
   return (
     <a className="manage" href="/dashboard">
       <Icon name="Register" />
-      <span>Manage Restaurant</span>
+      <span>Manage Restaurants</span>
       <Icon name="Arrow" />
     </a>
   );
@@ -118,16 +119,15 @@ export function Profile() {
     );
   return (
     <div className="column account">
+      <ManageRestaurant />
       <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />
         </span>
         <h1>Your profile</h1>
-        <p>
-          Connect your Google account to like videos, join campaigns and track
-          your entries.
-        </p>
+        <p>Sign in to like videos, join campaigns and track your entries.</p>
         <GoogleSignIn />
+        <EmailSignIn />
       </article>
     </div>
   );

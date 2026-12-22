@@ -3,6 +3,8 @@ const actions = new Set([
   "profile",
   "discover",
   "restaurants",
+  "email-start",
+  "email-confirm",
   "google-config",
   "google",
   "admin",

@@ -138,3 +138,23 @@
     padding-inline: 10px;
   }
 }
+.admin-sync {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin .sync-button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  padding: 0;
+}
+.admin-sync small {
+  color: #64536a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sync-button:disabled svg {
+    animation: spinFC 0.85s linear infinite;
+  }
+}

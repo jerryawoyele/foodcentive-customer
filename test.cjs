@@ -4,7 +4,7 @@ delete process.env.VERCEL;
 process.env.DB_PATH = "memory://";
 const { server, db } = require("./server.cjs");
 const assert = require("node:assert/strict");
-server.keepAliveTimeout=60000;
+server.keepAliveTimeout = 60000;
 server.listen(0, "127.0.0.1", async () => {
   try {
     const url = "http://127.0.0.1:" + server.address().port + "/";
@@ -198,6 +198,55 @@ server.listen(0, "127.0.0.1", async () => {
     await db.exec("UPDATE campaigns SET \"end\"='2020-01-01'");
     await call("join", { id: social }, "", 400);
     assert.equal((await call("discover")).campaigns.length, 0);
+    const nativeFetch = global.fetch;
+    delete process.env.RESEND_API_KEY;
+    const email = "new@inbox.test";
+    await call("email-start", { email }, "", 400);
+    process.env.RESEND_API_KEY = "test";
+    process.env.EMAIL_FROM = "test@example.com";
+    let otp;
+    global.fetch = async (address, opts) => {
+      if (address !== "https://api.resend.com/emails")
+        return nativeFetch(address, opts);
+      const message = JSON.parse(opts.body);
+      otp = message.text.match(/\d{6}/)[0];
+      return { ok: true };
+    };
+    await call("email-start", { email });
+    const challenge = cookie;
+    await call("email-start", { email }, "", 400);
+    await call(
+      "email-confirm",
+      { code: otp === "123456" ? "000000" : "123456" },
+      "",
+      400,
+    );
+    await call("email-confirm", { code: otp });
+    assert.equal((await call("profile")).user.email, email);
+    cookie = challenge;
+    await call("email-confirm", { code: otp }, "", 400);
+    await call("email-start", { email: "admin@gmail.com" });
+    await call("email-confirm", { code: otp });
+    assert.equal((await call("profile")).user.admin, false);
+    await call("admin", {}, "", 403);
+    await call("email-start", { email: "expired@example.com" });
+    await db.exec("UPDATE email_codes SET expires=0");
+    await call("email-confirm", { code: otp }, "", 400);
+    await call("email-start", { email: "locked@example.com" });
+    for (let i = 0; i < 5; i++)
+      await call(
+        "email-confirm",
+        { code: otp === "000000" ? "111111" : "000000" },
+        "",
+        400,
+      );
+    await call("email-confirm", { code: otp }, "", 400);
+    global.fetch = nativeFetch;
+    cookie = adminCookie;
+    const { revision } = await call("admin");
+    assert.deepEqual(await call("admin", { revision }), { unchanged: true });
+    await db.exec("UPDATE campaigns SET paused=true");
+    assert.notEqual((await call("admin", { revision })).revision, revision);
     for (const file of ["restaurants.sqlite", "server.cjs"])
       assert.equal((await fetch(url + file)).status, 404);
     for (const file of [

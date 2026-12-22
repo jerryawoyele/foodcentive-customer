@@ -10,7 +10,9 @@ export function Creator({
   return (
     <details className="creator">
       <summary>
-        ＋ Create {social ? "a social" : "a restaurant"} campaign
+        {social
+          ? "＋ Create FoodCentive social campaign"
+          : "＋ Create a restaurant campaign"}
       </summary>
       <Form
         submit={async (v) => {

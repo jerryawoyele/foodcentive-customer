@@ -681,3 +681,49 @@ body:has(.trending) {
 .column .banner a {
   color: inherit;
 }
+
+.email-login {
+  max-width: 380px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+.email-login label {
+  text-align: left;
+}
+.email-login button {
+  width: 100%;
+}
+.email-login input[name="code"] {
+  letter-spacing: 0.45em;
+  text-align: center;
+  font-size: 22px;
+}
+.divider,
+.email-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.divider {
+  margin: 20px 0;
+  color: #675c69;
+  font-size: 14px;
+}
+.divider:before,
+.divider:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #25172d24;
+}
+.email-actions button {
+  font-size: 14px;
+  padding: 8px;
+  min-height: 44px;
+}
+.creator:has(input[name="asset"]) summary {
+  padding: 13px 18px;
+  border-radius: 22px;
+  background: var(--lime);
+  list-style: none;
+}
