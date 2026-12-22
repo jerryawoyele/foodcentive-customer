@@ -1,6 +1,8 @@
 *
 !server.cjs
 !database.cjs
+!identity.cjs
+!admin.cjs
 !migrate.cjs
 !schema.sql
 !package.json

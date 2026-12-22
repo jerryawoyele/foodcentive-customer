@@ -7,9 +7,9 @@ export default function Register() {
   return (
     <div className="split">
       <section className="spread">
-        <div className="eyebrow">For restaurants · Lagos</div>
+        <div className="eyebrow">For restaurants</div>
         <h1>
-          Get Lagos
+          Get people
           <br />
           <em>
             talking about
@@ -25,7 +25,7 @@ export default function Register() {
             fetchPriority="high"
           />
           <span className="stamp">
-            ALL OF
+            ACROSS
             <br />
             LAGOS
           </span>
@@ -73,7 +73,7 @@ export default function Register() {
             </label>
             <div className="pair">
               <label>
-                Area in Lagos
+                Location (neighbourhood)
                 <input
                   required
                   name="area"

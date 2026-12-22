@@ -8,6 +8,11 @@ const images = import.meta.glob<string>("../dish*.jpg", {
   eager: true,
   import: "default",
 });
+const posters = import.meta.glob<string>("../preview*.jpg", {
+  eager: true,
+  import: "default",
+});
+const poster = (id: number) => posters["../preview" + id + ".jpg"];
 const clips = import.meta.glob<string>("../reel*.mp4", {
   eager: true,
   import: "default",
@@ -23,7 +28,7 @@ const samples = [
   restaurant,
   id,
   ref: "sample-" + id,
-  area: "Lagos",
+  area: ["Ikeja", "Lekki", "Surulere", "Yaba", "Ikorodu", "Epe"][id],
   url: "",
   score: 0,
   title: [
@@ -83,7 +88,9 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
               muted
               loop
               preload="none"
-              poster={photo(s)}
+              width={540}
+              height={960}
+              poster={poster(s.id)}
               onTimeUpdate={(e) => {
                 const v = e.currentTarget;
                 if (v.duration)
@@ -96,7 +103,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
               onPause={() => setPlaying(false)}
             />
           ) : (
-            <img className="still" src={photo(s)} alt="" loading="lazy" />
+            <img
+              className="still"
+              width={540}
+              height={960}
+              src={poster(s.id)}
+              alt=""
+              loading="lazy"
+            />
           )}
           <button
             className="play"
@@ -136,8 +150,13 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           aria-expanded={details}
           onClick={() => setDetails(!details)}
         >
-          {s.restaurant}
-          <span>{details ? "⌄" : "⌃"}</span>
+          <span className="venue">
+            {s.restaurant}
+            <small>{s.area}</small>
+          </span>
+          <span className="chevron">
+            <Icon name="Up" />
+          </span>
         </button>
         <Heart story={key(s)} />
       </div>
@@ -147,6 +166,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
 function Feed({ items }: { items: Story[] }) {
   const reels = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const current = useRef(0);
   function jump(i: number, instant = false) {
     const el = reels.current;
     if (el)
@@ -161,6 +181,7 @@ function Feed({ items }: { items: Story[] }) {
   useEffect(() => {
     const start = items.findIndex((s) => key(s) === query.get("story"));
     if (start > 0) {
+      current.current = start;
       jump(start, true);
       setIndex(start);
     }
@@ -175,8 +196,13 @@ function Feed({ items }: { items: Story[] }) {
         );
       }
     }
+    const resize = new ResizeObserver(() => jump(current.current, true));
+    if (reels.current) resize.observe(reels.current);
     window.addEventListener("keydown", arrows);
-    return () => window.removeEventListener("keydown", arrows);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("keydown", arrows);
+    };
   }, []);
   if (!items.length)
     return (
@@ -192,28 +218,27 @@ function Feed({ items }: { items: Story[] }) {
         aria-label="Review feed"
         onScroll={(e) => {
           const el = e.currentTarget;
-          setIndex(
-            Math.max(
-              0,
-              Math.min(
-                items.length - 1,
-                Math.round(el.scrollTop / el.clientHeight),
-              ),
+          current.current = Math.max(
+            0,
+            Math.min(
+              items.length - 1,
+              Math.round(el.scrollTop / el.clientHeight),
             ),
           );
+          setIndex(current.current);
         }}
       >
         {items.map((s, i) => (
           <Reel story={s} key={key(s)} active={index === i} />
         ))}
       </div>
-      <div className="rocker">
+      <div className="rocker" role="group" aria-label="Video navigation">
         <button
           aria-label="Previous review"
           disabled={!index}
           onClick={() => jump(index - 1)}
         >
-          ↑
+          <Icon name="Up" />
         </button>
         <small>
           {index + 1} / {items.length}
@@ -223,7 +248,7 @@ function Feed({ items }: { items: Story[] }) {
           disabled={index === items.length - 1}
           onClick={() => jump(index + 1)}
         >
-          ↓
+          <Icon name="Down" />
         </button>
       </div>
     </div>
@@ -289,25 +314,21 @@ export default function Browse({ discover }: { discover: boolean }) {
           <a href="/discover">← All restaurants</a>
           <h1>{store.restaurant}</h1>
           <p>
-            {store.area} ·{" "}
-            {store.ref.startsWith("sample-")
-              ? "Sample restaurant"
-              : "Lagos State"}
+            {store.area}
+            {store.ref.startsWith("sample-") ? " · Sample restaurant" : ""}
           </p>
           <a href="/campaigns">Browse campaigns ↗</a>
         </section>
       ) : (
         <>
           <div className="discovery-top">
-            <h1>
-              Discover <em>Lagos</em>
-            </h1>
+            <h1>Discover</h1>
             <div className="search">
               <Icon name="Search" />
               <input
                 type="search"
-                aria-label="Search meals or restaurants"
-                placeholder="Meals or restaurants"
+                aria-label="Search by location, meal or restaurant"
+                placeholder="Area, meal or restaurant"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -348,7 +369,8 @@ export default function Browse({ discover }: { discover: boolean }) {
                 <span>
                   {s.restaurant}
                   <small>
-                    {s.ref.startsWith("sample-") ? "Sample restaurant" : s.area}
+                    {s.area}
+                    {s.ref.startsWith("sample-") ? " · Sample" : ""}
                   </small>
                 </span>
                 <Icon name="Arrow" />

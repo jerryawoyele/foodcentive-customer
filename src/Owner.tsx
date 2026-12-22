@@ -13,40 +13,44 @@ function Issue({ item, token }: { item: Campaign; token: string }) {
   return (
     <article>
       <Details item={item} />
-      <details>
-        <summary>Verify a paid purchase</summary>
-        <Form
-          submit={async (values) => {
-            setCode("");
-            setCode(
-              (
-                await api<{ code: string }>(
-                  "issue",
-                  { id: item.id, ...values },
-                  token,
-                )
-              ).code,
-            );
-          }}
-        >
-          <label>
-            Paid receipt number
-            <input
-              required
-              name="receipt"
-              maxLength={64}
-              onChange={() => setCode("")}
-            />
-          </label>
-          <button>Issue purchase code</button>
-        </Form>
-        {code && (
-          <div role="status">
-            Give this code only to the diner{" "}
-            <CopyCode key={code} value={code} />
-          </div>
-        )}
-      </details>
+      {item.paused ? (
+        <p>Paused by administrator</p>
+      ) : (
+        <details>
+          <summary>Verify a paid purchase</summary>
+          <Form
+            submit={async (values) => {
+              setCode("");
+              setCode(
+                (
+                  await api<{ code: string }>(
+                    "issue",
+                    { id: item.id, ...values },
+                    token,
+                  )
+                ).code,
+              );
+            }}
+          >
+            <label>
+              Paid receipt number
+              <input
+                required
+                name="receipt"
+                maxLength={64}
+                onChange={() => setCode("")}
+              />
+            </label>
+            <button>Issue purchase code</button>
+          </Form>
+          {code && (
+            <div role="status">
+              Give this code only to the diner{" "}
+              <CopyCode key={code} value={code} />
+            </div>
+          )}
+        </details>
+      )}
     </article>
   );
 }
@@ -96,7 +100,11 @@ export default function Owner() {
         <h1>{d.restaurant}</h1>
         <a href="/dashboard">Sign out</a>
       </section>
-      {!d.approved ? (
+      {d.approved === -1 ? (
+        <article>
+          This restaurant application was rejected. Campaign access is closed.
+        </article>
+      ) : !d.approved ? (
         <article>
           Awaiting restaurant verification. Sign in again after approval.
         </article>

@@ -1,0 +1,98 @@
+const { one, many } = require("./database.cjs");
+function isAdmin(user) {
+  return !!(
+    user?.google_verified &&
+    user.email &&
+    user.email === process.env.FOODCENTIVE_ADMIN_EMAIL?.trim().toLowerCase()
+  );
+}
+const actions = {
+  restaurants: { approve: 1, reject: -1 },
+  customers: { suspend: true, restore: false },
+  campaigns: { pause: true, resume: false },
+  videos: { approve: "Approved", reject: "Rejected" },
+};
+const updates = {
+  restaurants:
+    "UPDATE owners SET approved=$1 WHERE ref=$2 AND approved=$3 RETURNING ref",
+  customers:
+    "UPDATE customers SET suspended=$1 WHERE id=$2 AND suspended=$3 RETURNING id",
+  campaigns:
+    "UPDATE campaigns SET paused=$1 WHERE id=$2 AND paused=$3 RETURNING id",
+  videos: "UPDATE entries SET status=$1 WHERE id=$2 AND status=$3 RETURNING id",
+};
+async function adminApi(user, data, res) {
+  if (!isAdmin(user)) {
+    res.statusCode = user ? 403 : 401;
+    return {
+      error: user ? "Administrator access required." : "Please sign in.",
+    };
+  }
+  const { category, target, decision, previous } = data;
+  if (decision) {
+    if (
+      !Object.hasOwn(actions, category) ||
+      !Object.hasOwn(actions[category], decision)
+    )
+      return { error: "Unknown decision." };
+    if (
+      category === "restaurants"
+        ? typeof target !== "string"
+        : !Number.isSafeInteger(target)
+    )
+      return { error: "Invalid record." };
+    if (category === "customers" && target === user.id)
+      return { error: "You cannot suspend your own account." };
+    const next = actions[category][decision];
+    if (typeof next !== typeof previous || previous === next)
+      return { error: "Refresh the dashboard and try again." };
+    const revoke =
+      category === "customers" && next
+        ? ", revoked AS (DELETE FROM sessions WHERE customer IN (SELECT id FROM changed))"
+        : "";
+    const saved = await one(
+      `WITH changed AS (${updates[category]}) ${revoke}
+    INSERT INTO admin_events(actor,category,target,decision)
+    SELECT $4,$5,$6,$7 FROM changed RETURNING id`,
+      next,
+      target,
+      previous,
+      user.id,
+      category,
+      String(target),
+      decision,
+    );
+    if (!saved)
+      return { error: "This record has changed. Refresh and try again." };
+    return { saved: true };
+  }
+  const [restaurants, customers, campaigns, videos, events] = await Promise.all(
+    [
+      many(
+        `SELECT reference AS id,restaurant,area,contact,phone,email,submitted,approved FROM applications JOIN owners ON ref=reference ORDER BY (approved=0) DESC,submitted DESC`,
+      ),
+      many(
+        `SELECT id,name,email,suspended,(SELECT count(*)::int FROM entries WHERE customer=u.id) AS submissions,(SELECT count(*)::int FROM likes WHERE customer=u.id) AS likes FROM customers u ORDER BY id DESC`,
+      ),
+      many(
+        `SELECT c.id,c.title,c.terms,c.start,c."end",c.paused,a.restaurant,a.area,o.approved,(SELECT count(*)::int FROM receipts WHERE campaign=c.id) AS receipts,(SELECT count(*)::int FROM entries e JOIN receipts r ON r.code=e.code WHERE r.campaign=c.id) AS submissions FROM campaigns c JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref ORDER BY c.id DESC`,
+      ),
+      many(
+        `SELECT e.id,e.email,e.status,e.url,e.published,e.created,r.receipt,c.start,c."end",c.title,a.restaurant FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON r.campaign=c.id JOIN applications a ON a.reference=c.ref ORDER BY (e.status='Pending') DESC,e.id DESC`,
+      ),
+      many(
+        `SELECT e.id,e.category,e.target,e.decision,e.created,u.name FROM admin_events e JOIN customers u ON u.id=e.actor ORDER BY e.id DESC LIMIT 100`,
+      ),
+    ],
+  );
+  return {
+    restaurants,
+    customers,
+    campaigns,
+    videos,
+    events,
+    actor: user.id,
+    today: new Date(Date.now() + 3600000).toISOString().slice(0, 10),
+  };
+}
+module.exports = { isAdmin, adminApi };

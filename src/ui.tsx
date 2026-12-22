@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 export type Campaign = {
+  paused?: boolean;
   id: number;
   title: string;
   terms: string;
@@ -122,6 +123,8 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Up: "M6 15l6-6 6 6",
+    Down: "M6 9l6 6 6-6",
     Back: "M20 12H4m7-7-7 7 7 7",
     Arrow: "M5 19 19 5M6 5h13v13",
     Key: "M15 14a6 6 0 1 0-5-5l-8 8v5h5v-3h3v-3l2-2zM16 7h.1",

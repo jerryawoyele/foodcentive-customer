@@ -3,8 +3,9 @@ const actions = new Set([
   "profile",
   "discover",
   "restaurants",
-  "signup",
-  "login",
+  "google-config",
+  "google",
+  "admin",
   "logout",
   "like",
   "verify",
@@ -55,7 +56,11 @@ module.exports = async function handler(req, res) {
       req,
       res,
     );
-    if (result.error) return send(res.statusCode === 401 ? 401 : 400, result);
+    if (result.error)
+      return send(
+        [401, 403].includes(res.statusCode) ? res.statusCode : 400,
+        result,
+      );
     if (publicRead) {
       res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
       res.setHeader(

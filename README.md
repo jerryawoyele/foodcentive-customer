@@ -4,7 +4,7 @@ With Node 22.18+, run `npm ci`, `npm run build` and `npm start` and open http://
 
 ## Customers
 
-Trending is the default route. Discover lists approved Lagos restaurants alongside explicitly labelled pilot examples from the original project. Approved video entries link to the creator's original platform. Only the bundled clips play inline. Guests can explore restaurants, videos and campaign terms. Profile supports email and password registration, sign-in, liked videos and campaign history. Sessions use a seven-day HTTP-only cookie. Email verification and password recovery are not included.
+Trending is the default route. Discover lists approved Lagos restaurants alongside explicitly labelled pilot examples from the original project. Approved video entries link to the creator's original platform. Only the bundled clips play inline. Guests can explore restaurants, videos and campaign terms. Profile uses Google Identity Services for sign-in, liked videos and campaign history. Sessions use a seven-day HTTP-only cookie. Authorize https://foodcentive.vercel.app and any development origins in the Google Web client. GOOGLE_CLIENT_ID can override the public client ID.
 
 ## Restaurant onboarding
 
@@ -12,7 +12,7 @@ Switch to Restaurant or visit /restaurant.
 
 Register each branch separately. Copy the private key into a password manager when first shown. The database stores only its digest. Use the key at /dashboard. Reloading signs out.
 
-On the server, use node server.cjs --list to inspect private applications. Verify the branch and owner independently, then run node server.cjs --approve FC-... with its full reference. Registration references do not grant dashboard access. Key recovery is not automated.
+In /admin, verify the branch and owner independently before approving the application. Registration references do not grant dashboard access. Key recovery is not automated.
 
 Publish reward terms and inclusive Lagos dates. After confirming payment in the restaurant's own records, enter a unique receipt identifier and give the resulting code to that diner. Treat codes like bearer tickets. Use branch-wide unique receipt numbers including date if the till resets daily.
 
@@ -30,4 +30,8 @@ For local development with a managed database set DATABASE_URL in the shell and 
 
 Vercel delivers the Vite output from dist. Only fingerprinted /assets/ files have one-year immutable caching. The browser requests /api/browse and /api/discover using GET without credentials. Public results are cached at the edge for 30 seconds with up to 60 seconds of stale-while-revalidate. Other actions and errors use private, no-store. The original JSON POST endpoints remain compatible. Verify anonymous POST /api/profile and GET /api/browse return 200 without offline=true after database setup. Check repeated GET responses at the same edge for x-vercel-cache.
 
-For approvals run node server.cjs --list or node server.cjs --approve FC-... with the intended PostgreSQL URL set in the shell. Keep credentials and any private results out of logs and source control.
+## Administration
+
+Set FOODCENTIVE_ADMIN_EMAIL on the server to the authorized Gmail or managed Google Workspace account. Open /admin and sign in with that account or use the link on Profile. The server checks the verified identity for every admin request. Without that variable, admin access is closed. Never prefix it with VITE_.
+
+Use Restaurants to approve or reject applications, Customers to suspend or restore access, Campaigns to pause or resume participation, and Videos to review original links. Activity shows the most recent 100 admin decisions. Public listing changes can take up to 90 seconds to reach the edge. The test suite simulates Google identity locally and uses a separate in-memory PostgreSQL database.

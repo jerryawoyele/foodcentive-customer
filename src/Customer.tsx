@@ -1,6 +1,8 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext } from "react";
+import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
+  admin?: boolean;
   name: string;
   email: string;
   likes: string[];
@@ -45,13 +47,16 @@ function ManageRestaurant() {
 }
 export function Profile() {
   const { user } = useContext(Customer);
-  const [signup, setSignup] = useState(location.search === "?register");
-  const [visible, setVisible] = useState(false);
   if (user === undefined) return <p>Loading profile…</p>;
   if (user)
     return (
       <div className="column">
         <ManageRestaurant />
+        {user.admin && (
+          <a className="pill" href="/admin">
+            Open admin dashboard →
+          </a>
+        )}
         <section className="banner">
           <div className="eyebrow">Customer profile</div>
           <h1>{user.name}</h1>
@@ -92,65 +97,16 @@ export function Profile() {
   return (
     <div className="column account">
       <ManageRestaurant />
-      <article className="signin">
+      <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />
         </span>
-        <h1>{signup ? "Create an account" : "Welcome back"}</h1>
+        <h1>Your profile</h1>
         <p>
-          {signup
-            ? "Save your favourite videos and join campaigns across Lagos."
-            : "Sign in to save videos and track your campaigns."}
+          Connect your Google account to like videos, join campaigns and track
+          your entries.
         </p>
-        <Form
-          key={String(signup)}
-          submit={async (values) => {
-            await api(signup ? "signup" : "login", values);
-            location.replace("/profile");
-          }}
-        >
-          {signup && (
-            <label>
-              Name
-              <input name="name" autoComplete="name" maxLength={60} required />
-            </label>
-          )}
-          <label>
-            Email
-            <input type="email" name="email" autoComplete="email" required />
-          </label>
-          <label>
-            Password
-            <span className="password">
-              <input
-                type={visible ? "text" : "password"}
-                minLength={10}
-                maxLength={128}
-                name="password"
-                autoComplete={signup ? "new-password" : "current-password"}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setVisible(!visible)}
-                aria-label={visible ? "Hide password" : "Show password"}
-              >
-                {visible ? "Hide" : "Show"}
-              </button>
-            </span>
-          </label>
-          {signup && <small>Use at least 10 characters.</small>}
-          <button>{signup ? "Register" : "Sign in"}</button>
-        </Form>
-        <button
-          className="secondary"
-          onClick={() => {
-            setVisible(false);
-            setSignup(!signup);
-          }}
-        >
-          {signup ? "Already registered? Sign in" : "Create an account"}
-        </button>
+        <GoogleSignIn />
       </article>
     </div>
   );

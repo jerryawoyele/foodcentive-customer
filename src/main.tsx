@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { api, Icon } from "./ui";
 
 import "./theme.css";
+const Admin = lazy(() => import("./Admin"));
 const Join = lazy(() => import("./Join"));
 const Owner = lazy(() => import("./Owner"));
 const route =
@@ -29,6 +30,14 @@ const links = restaurant
       ["/campaigns", "Campaigns"],
       ["/profile", "Profile"],
     ];
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Tab") document.body.classList.add("keyboard");
+});
+window.addEventListener(
+  "pointerdown",
+  () => document.body.classList.remove("keyboard"),
+  true,
+);
 function App() {
   const [user, setUser] = useState<User | null>(),
     [error, setError] = useState("");
@@ -116,7 +125,9 @@ function App() {
         )}
         {error && <p role="alert">{error}</p>}
         <Suspense fallback={<p>Loading…</p>}>
-          {route === "/restaurant" ? (
+          {route === "/admin" ? (
+            <Admin />
+          ) : route === "/restaurant" ? (
             <Register />
           ) : route === "/dashboard" ? (
             <Owner />

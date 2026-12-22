@@ -63,17 +63,18 @@ async function test() {
       (await call("dashboard", {}, { authorization: store.data.key })).code,
       200,
     );
-    const auth = await call("signup", {
-      name: "Guest",
-      email: "guest@example.com",
-      password: "test-credentials",
-    });
-    assert.match(auth.headers["set-cookie"], /Secure/);
-    const cookie = auth.headers["set-cookie"].split(";")[0];
+    const config = await call("google-config");
+    assert.match(config.headers["set-cookie"], /Secure/);
+    const cookie = config.headers["set-cookie"].split(";")[0];
+    assert.equal(
+      (await call("google", { credential: "invalid" }, { cookie })).code,
+      400,
+    );
+    assert.equal((await call("admin")).code, 401);
     const profile = await call("profile", {}, { cookie });
     assert.equal(profile.code, 200);
     assert.equal(profile.headers["cache-control"], "private, no-store");
-    assert.equal(profile.data.user.name, "Guest");
+    assert.equal(profile.data.user, null);
     assert.equal((await call("profile")).data.user, null);
     assert.equal((await call("like")).code, 401);
     console.log("Vercel PostgreSQL handler and cache tests passed");

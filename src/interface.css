@@ -478,11 +478,161 @@ dialog p {
   .manage:hover {
     transform: translateY(-2px);
   }
-  button:active,
-  .pill:active {
-    transform: scale(0.98);
-  }
+
   .timeline:after {
     transition: transform 0.12s linear;
+  }
+}
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, summary, select, input, textarea, [tabindex]):focus:not(
+    :focus-visible
+  ) {
+  outline: none;
+}
+body input:focus,
+body textarea:focus,
+body select:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+body.keyboard
+  :is(button, a, summary, input, textarea, select, [tabindex]):focus-visible {
+  outline: 2px solid #725598;
+  outline-offset: 3px;
+}
+body:not(.keyboard) :is(button, a, summary, [tabindex]):focus {
+  outline: none;
+}
+body:has(.trending) {
+  overflow: hidden;
+}
+.trending .stage,
+.trending .reels {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 0;
+}
+.trending .reel {
+  overflow-anchor: none;
+  min-height: 100%;
+  max-height: 100%;
+}
+.trending .reel video,
+.trending .still {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  display: block;
+}
+.trending .rocker small {
+  color: white;
+  text-shadow: 0 1px 4px #000;
+}
+.venue {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+}
+.venue small {
+  color: #fffc;
+  font-size: 12px;
+  font-weight: 500;
+}
+.google-profile {
+  text-align: center;
+}
+.google-profile .badge-icon {
+  margin-inline: auto;
+}
+.google-button {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.google-profile [role="status"] {
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  .discovery-top h1 {
+    font-size: 36px;
+  }
+  .google-profile {
+    padding: 24px 16px;
+  }
+}
+.rocker {
+  right: clamp(14px, 3vw, 50px);
+  border: 1px solid #ffffff38;
+  padding: 6px;
+  border-radius: 36px;
+  background: #21152b8a;
+  backdrop-filter: blur(18px);
+  gap: 9px;
+}
+.rocker button {
+  background: #ffffff20;
+  color: white;
+  border: 1px solid #ffffff26;
+  box-shadow: none;
+}
+.rocker button:enabled:hover {
+  background: var(--lime);
+  color: var(--ink);
+}
+.rocker button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  background: transparent;
+}
+.rocker svg,
+.chevron svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.3;
+}
+.rocker small {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.kitchen {
+  gap: 14px;
+  padding: 8px 12px;
+}
+.chevron {
+  display: grid;
+  place-items: center;
+  background: #ffffff21;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex: none;
+}
+.kitchen[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+  background: var(--lime);
+  color: var(--ink);
+}
+.kitchen:hover .chevron {
+  background: var(--lime);
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition:
+      transform 0.2s ease,
+      background 0.2s ease;
+  }
+  .more {
+    animation: reveal 0.2s ease-out;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }

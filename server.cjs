@@ -38,9 +38,8 @@ function validDay(day) {
     new Date(day).toISOString().startsWith(day)
   );
 }
-const { scrypt, timingSafeEqual } = require("node:crypto");
-const derive = require("node:util").promisify(scrypt);
-const attempts = new Map();
+const { identify, clientId } = require("./identity.cjs");
+const { adminApi, isAdmin } = require("./admin.cjs");
 async function customerApi(route, data, req, res) {
   const token =
     /(?:^|;\s*)fc_session=([\w-]+)/.exec(req.headers.cookie || "")?.[1] || "";
@@ -49,7 +48,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2",
+          "SELECT id,name,email,google_verified FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND google_sub IS NOT NULL",
           digest,
           Date.now(),
         );
@@ -72,47 +71,30 @@ async function customerApi(route, data, req, res) {
     cookie("", 0);
     return {};
   }
-  if (route === "signup" || route === "login") {
-    const ip =
-      req.headers["x-vercel-forwarded-for"] && process.env.VERCEL
-        ? req.headers["x-vercel-forwarded-for"]
-        : req.socket?.remoteAddress;
-    const now = Date.now();
-    for (const [address, a] of attempts)
-      if (a.until <= now) attempts.delete(address);
-    const a = attempts.get(ip) || { count: 0, until: now + 60000 };
-    attempts.set(ip, a);
-    if (++a.count > 30)
-      return invalid("Too many attempts. Try again in one minute.");
-    const email = clean(data.email, 160).toLowerCase(),
-      name = clean(data.name, 60);
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      typeof data.password !== "string" ||
-      data.password.length < 10 ||
-      data.password.length > 128
-    )
+  if (route === "google-config") {
+    const nonce = secret();
+    res.setHeader(
+      "Set-Cookie",
+      "fc_nonce=" +
+        nonce +
+        "; HttpOnly; SameSite=Strict; Max-Age=600; Path=/" +
+        (process.env.VERCEL || req.socket?.encrypted ? "; Secure" : ""),
+    );
+    return { clientId, nonce: hash(nonce) };
+  }
+  if (route === "admin") return adminApi(me, data, res);
+  if (route === "google") {
+    const challenge = /(?:^|;\s*)fc_nonce=([\w-]+)/.exec(
+      req.headers.cookie || "",
+    )?.[1];
+    const user =
+      challenge && (await identify(data.credential, hash(challenge)));
+    if (!user)
       return invalid(
-        "Enter a valid email and a password of 10–128 characters.",
+        "Google sign-in failed or this account is unavailable. Try again.",
       );
-    const existing = await one("SELECT * FROM customers WHERE email=$1", email);
-    const salt = existing?.salt || secret();
-    const verifier = await derive(data.password, salt, 64);
-    let id = existing?.id;
-    if (route === "signup") {
-      if (!name) return invalid("Enter your name.");
-      const row = await run(
-        "INSERT INTO customers(email,name,salt,verifier) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id",
-        email,
-        name,
-        salt,
-        verifier,
-      );
-      if (!row.changes)
-        return invalid("Email already registered. Please sign in.");
-      id = row.rows[0].id;
-    } else if (!existing || !timingSafeEqual(verifier, existing.verifier))
-      return invalid("Check your email and password.");
+    const id = user.id,
+      now = Date.now();
     const next = secret();
     await run(
       "DELETE FROM sessions WHERE expires<=$1 OR digest=$2",
@@ -120,19 +102,28 @@ async function customerApi(route, data, req, res) {
       digest,
     );
     await run(
-      "INSERT INTO sessions VALUES($1,$2,$3)",
+      "INSERT INTO sessions(digest,customer,expires,google_verified) VALUES($1,$2,$3,$4)",
       hash(next),
       id,
       now + 604800000,
+      user.authoritative,
     );
     cookie(next, 604800);
+    res.setHeader("Set-Cookie", [
+      res.getHeader("Set-Cookie"),
+      "fc_nonce=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/" +
+        (process.env.VERCEL || req.socket?.encrypted ? "; Secure" : ""),
+    ]);
     return { signedIn: true };
   }
   if (route === "profile")
     return {
       user: me
         ? {
-            ...me,
+            id: me.id,
+            email: me.email,
+            name: me.name,
+            admin: isAdmin(me),
             likes: (
               await many("SELECT story FROM likes WHERE customer=$1", me.id)
             ).map((r) => r.story),
@@ -149,7 +140,7 @@ async function customerApi(route, data, req, res) {
         "SELECT reference AS ref,restaurant,area FROM applications JOIN owners ON reference=ref WHERE approved=1 ORDER BY restaurant",
       ),
       stories: await many(
-        "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 ORDER BY score DESC,e.id DESC",
+        "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
       ),
     };
   if (["like", "verify", "submit", "status"].includes(route) && !me) {
@@ -186,7 +177,7 @@ async function api(route, data, key, me) {
     today = new Date(+now + 3600000).toISOString().slice(0, 10);
   if (route === "restaurants") return register(data);
   const select =
-    "SELECT c.*,a.restaurant,a.area FROM campaigns c JOIN applications a ON a.reference=c.ref";
+    "SELECT c.*,a.restaurant,a.area FROM campaigns c JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref AND o.approved=1 AND NOT c.paused";
   if (route === "discover")
     return {
       campaigns: await many(
@@ -267,7 +258,7 @@ async function api(route, data, key, me) {
         ref,
       ),
     };
-  if (!approved) return invalid("Restaurant approval is pending.");
+  if (approved !== 1) return invalid("Restaurant approval is pending.");
   if (route === "create") {
     const { start, end } = data,
       title = clean(data.title, 80),
@@ -301,7 +292,7 @@ async function api(route, data, key, me) {
     if (
       !receipt ||
       !(await one(
-        'SELECT id FROM campaigns WHERE ref=$1 AND id=$2 AND $3 BETWEEN start AND "end"',
+        'SELECT id FROM campaigns WHERE ref=$1 AND id=$2 AND NOT paused AND $3 BETWEEN start AND "end"',
         ref,
         data.id,
         today,
@@ -424,7 +415,11 @@ const server = createServer(async (req, res) => {
       if (!data || typeof data !== "object") return reply(400, {});
       const result = await customerApi(file.slice(4), data, req, res);
       return reply(
-        result.error ? (res.statusCode === 401 ? 401 : 400) : 200,
+        result.error
+          ? [401, 403].includes(res.statusCode)
+            ? res.statusCode
+            : 400
+          : 200,
         result,
       );
     }
@@ -437,6 +432,7 @@ const server = createServer(async (req, res) => {
       "restaurant",
       "trending",
       "campaigns",
+      "admin",
       "dashboard",
       "explore.html",
     ].includes(file);

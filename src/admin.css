@@ -1,0 +1,140 @@
+.admin {
+  padding: 22px 0;
+  overflow-wrap: anywhere;
+}
+.admin-title,
+.admin-tools,
+.decisions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.admin-title {
+  justify-content: space-between;
+}
+.admin h1 {
+  margin: 12px 0;
+  font-size: clamp(42px, 6vw, 70px);
+}
+.admin button {
+  margin: 0;
+  width: auto;
+  min-height: 44px;
+  padding: 12px 18px;
+  font-size: 14px;
+}
+.admin-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  margin: 24px 0 36px;
+}
+.admin-tabs button {
+  text-align: left;
+  background: white;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 20px;
+}
+.admin-tabs strong {
+  display: block;
+  font-size: 34px;
+  letter-spacing: -0.04em;
+}
+.admin-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.admin-tabs button[aria-pressed="true"] small {
+  color: var(--lime);
+}
+.admin-tools {
+  margin-bottom: 16px;
+}
+.admin-tools h2 {
+  margin: 0 auto 0 0;
+}
+.admin-tools .search {
+  width: min(320px, 100%);
+}
+.admin-row {
+  display: grid;
+  grid-template-columns: 106px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px;
+  margin-bottom: 10px;
+  border-radius: 18px;
+  font-size: 14px;
+}
+.admin h3 {
+  font: 650 18px/1.3 system-ui;
+  letter-spacing: -0.03em;
+  margin: 0 0 6px;
+}
+.admin-row small {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.admin-row summary {
+  margin: 0;
+}
+.admin button.negative {
+  color: #86292a;
+  background: #ffeded;
+}
+.state {
+  justify-self: start;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 24px;
+  background: #eeeaf2;
+  padding: 7px 12px;
+}
+.state:is([data-state="Approved"], [data-state="Active"]) {
+  background: #dfffad;
+}
+.state[data-state="Pending"] {
+  background: #ffe5b4;
+}
+.admin dialog button {
+  width: 100%;
+  margin-top: 8px;
+}
+@media (max-width: 850px) {
+  .admin-tabs {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin: 12px 0 24px;
+  }
+  .admin-tabs button {
+    padding: 12px 14px;
+  }
+  .admin-tabs button:last-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .admin-tabs strong {
+    font-size: 24px;
+  }
+  .admin-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 16px;
+  }
+  .admin-tools h2 {
+    width: 100%;
+  }
+  .admin-tools .search {
+    flex: 1;
+    min-width: 145px;
+  }
+  .admin-tools select {
+    max-width: 45%;
+    padding-inline: 10px;
+  }
+}

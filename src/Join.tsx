@@ -25,7 +25,7 @@ export default function Join() {
   return (
     <div className="column campaigns">
       <section className="banner">
-        <div className="eyebrow">Lagos · Campaigns</div>
+        <div className="eyebrow">Restaurant campaigns</div>
         <h1>
           Share your <em>food story.</em>
         </h1>
@@ -65,7 +65,7 @@ export default function Join() {
                   />
                 </label>
                 <label>
-                  Original publication date in Lagos
+                  Original publication date (WAT)
                   <input
                     type="date"
                     required
@@ -144,9 +144,7 @@ export default function Join() {
         <p>Loading campaigns…</p>
       ) : !matches.length ? (
         <p className="empty">
-          {query
-            ? "No matching campaigns."
-            : "No active campaigns in Lagos yet."}
+          {query ? "No matching campaigns." : "No active campaigns yet."}
           {!query && <a href="/discover">Explore restaurants →</a>}
         </p>
       ) : (

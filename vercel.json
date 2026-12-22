@@ -4,7 +4,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/:page(trending|discover|profile|restaurant|campaigns|dashboard|explore[.]html)",
+      "source": "/:page(admin|trending|discover|profile|restaurant|campaigns|dashboard|explore[.]html)",
       "destination": "/index.html"
     }
   ],
