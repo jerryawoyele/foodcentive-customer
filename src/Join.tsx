@@ -70,12 +70,26 @@ export default function Join() {
               {c.restaurant} · {c.area}
             </div>
             <Details item={c} />
+            {c.ref === null && <p>No purchase needed</p>}
+            {c.has_artwork && (
+              <a
+                className="artwork"
+                href={"/api/artwork?id=" + c.id}
+                download={"FoodCentive-" + c.id + ".jpg"}
+              >
+                <img
+                  loading="lazy"
+                  alt={c.title + " campaign artwork"}
+                  src={"/api/artwork?id=" + c.id}
+                />
+                Download artwork ↓
+              </a>
+            )}
             {c.asset && (
               <p>
                 <a href={c.asset} target="_blank" rel="noreferrer">
                   Open media kit ↗
                 </a>{" "}
-                · No purchase needed
               </p>
             )}
             {entry ? (
@@ -90,7 +104,8 @@ export default function Join() {
             ) : proof?.decision === "Approved" ? (
               <>
                 <p>
-                  {c.asset ? "Joined" : "Receipt approved"} · Submit by {c.end}
+                  {c.ref === null ? "Joined" : "Receipt approved"} · Submit by{" "}
+                  {c.end}
                 </p>
                 <Form submit={(v) => send("submit", v)}>
                   <label>
@@ -115,7 +130,7 @@ export default function Join() {
                   <button>Submit video</button>
                 </Form>
               </>
-            ) : c.asset ? (
+            ) : c.ref === null ? (
               <Form submit={() => send("join", {})}>
                 <button>Join campaign →</button>
               </Form>

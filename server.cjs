@@ -216,7 +216,7 @@ async function api(route, data, key, me) {
       return invalid("Sign in with the matching business Google account.");
     return register(data, me.id);
   }
-  const select = `SELECT c.*,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
+  const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
   if (route === "discover")
     return { campaigns: await many(select + " ORDER BY id DESC", today) };
   if (route === "join" || route === "submit") {
@@ -391,17 +391,37 @@ async function api(route, data, key, me) {
       data.budget > 999999999
     )
       return invalid("Enter a positive whole-naira budget up to ₦999,999,999.");
-    const asset = social ? clean(data.asset, 1000) : null;
-    if (social && !/^https:\/\/[^\s]+$/i.test(asset))
-      return invalid("Use an HTTPS link for the share kit.");
+
+    let artwork = null;
+    if (social && data.artwork != null) {
+      if (
+        typeof data.artwork !== "string" ||
+        data.artwork.length > 2850000 ||
+        !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.artwork)
+      )
+        return invalid("Choose a valid artwork image.");
+      try {
+        const bytes = Buffer.from(data.artwork.split(",")[1], "base64");
+        const jpeg = require("jpeg-js");
+        const image = jpeg.decode(bytes, {
+          maxResolutionInMP: 5,
+          maxMemoryUsageInMB: 96,
+          tolerantDecoding: false,
+        });
+        artwork = jpeg.encode(image, 90).data;
+        if (artwork.length > 3000000) throw Error();
+      } catch {
+        return invalid("Could not read the artwork. Try a smaller image.");
+      }
+    }
     return one(
-      `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",asset,budget) VALUES($1,$2,$3,$4,$5,$6,$8) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,
+      `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",artwork,budget) VALUES($1,$2,$3,$4,$5,$6,$8) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,
       ref,
       title,
       terms,
       start,
       end,
-      asset,
+      artwork,
       me?.id || null,
       data.budget,
     );
@@ -460,6 +480,27 @@ async function register(data, manager) {
   if (!linked) return invalid("Already registered. Open your dashboard.");
   return { reference };
 }
+
+async function serveArtwork(req, res) {
+  const id = new URL(req.url, "https://localhost").searchParams.get("id");
+  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+  const row =
+    /^[1-9]\d{0,8}$/.test(id || "") &&
+    (await one(
+      `SELECT artwork FROM campaigns WHERE id=$1 AND ref IS NULL AND NOT paused AND $2 BETWEEN start AND "end"`,
+      id,
+      today,
+    ));
+  if (!row?.artwork) {
+    res.statusCode = 404;
+    return res.end();
+  }
+  res.setHeader("Content-Type", "image/jpeg");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Cache-Control", "public, max-age=60");
+  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60");
+  res.end(Buffer.from(row.artwork));
+}
 const types = {
   html: "text/html; charset=utf-8",
   js: "text/javascript",
@@ -480,6 +521,8 @@ const server = createServer(async (req, res) => {
   };
   try {
     if (file.startsWith("api/")) {
+      if (file === "api/artwork" && req.method === "GET")
+        return await serveArtwork(req, res);
       if (req.method === "GET" && ["api/browse", "api/discover"].includes(file))
         return reply(200, await customerApi(file.slice(4), {}, req, res));
       if (req.method !== "POST") return reply(405, {});
@@ -489,7 +532,10 @@ const server = createServer(async (req, res) => {
       req.setEncoding("utf8");
       for await (const part of req) {
         body += part;
-        if (body.length > (file === "api/join" ? 3000000 : 4096))
+        if (
+          body.length >
+          (["api/join", "api/social"].includes(file) ? 3000000 : 4096)
+        )
           return reply(413, {});
       }
       let data;
@@ -595,4 +641,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { server, db, ready, customerApi };
+module.exports = { serveArtwork, server, db, ready, customerApi };

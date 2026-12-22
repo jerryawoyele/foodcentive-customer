@@ -179,10 +179,24 @@ server.listen(0, "127.0.0.1", async () => {
     await decide("customers", snapshot.actor, "suspend", false, 400);
     assert.equal((await call("admin")).events.length, 9);
 
-    const { id: social } = await call("social", {
-      ...campaign,
-      asset: "https://example.com/kit",
-    });
+    await call(
+      "social",
+      { ...campaign, artwork: "data:image/jpeg;base64,AAAA" },
+      "",
+      400,
+    );
+    const artwork =
+      "data:image/jpeg;base64," +
+      require("node:fs").readFileSync("preview0.jpg", "base64");
+    const picture = await call("social", { ...campaign, artwork });
+    const image = await fetch(url + "api/artwork?id=" + picture.id);
+    assert.equal(image.headers.get("content-type"), "image/jpeg");
+    assert.ok((await image.arrayBuffer()).byteLength > 4096);
+    const { id: social } = await call("social", campaign);
+    const cards = (await call("discover")).campaigns;
+    assert.equal(cards.find((c) => c.id === social).has_artwork, false);
+    assert.equal(cards.find((c) => c.id === picture.id).has_artwork, true);
+    assert.equal((await fetch(url + "api/artwork?id=" + social)).status, 404);
     await google("second@example.com");
     await call(
       "social",

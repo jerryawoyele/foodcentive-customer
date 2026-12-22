@@ -1,5 +1,30 @@
 import { useState, useRef } from "react";
 import { Form, api } from "./ui";
+
+async function prepareArtwork(file: File) {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size > 15000000
+  )
+    throw Error("Choose a JPEG, PNG or WebP image under 15 MB.");
+  const img = await createImageBitmap(file).catch(() => {
+    throw Error("Could not open this image. Choose another file.");
+  });
+  const scale = Math.min(1, 1920 / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.width * scale));
+  canvas.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  for (const quality of [0.92, 0.82, 0.7]) {
+    const result = canvas.toDataURL("image/jpeg", quality);
+    if (result.length <= 2850000) return result;
+  }
+  throw Error("Try a smaller image.");
+}
 export function Creator({
   save,
   social = false,
@@ -7,6 +32,18 @@ export function Creator({
   save: (v: object) => Promise<void>;
   social?: boolean;
 }) {
+  const picker = useRef<HTMLInputElement>(null),
+    version = useRef(0);
+  const [art, setArt] = useState(""),
+    [issue, fail] = useState(""),
+    [processing, processImage] = useState(false);
+  function clearArt() {
+    version.current++;
+    setArt("");
+    fail("");
+    processImage(false);
+    if (picker.current) picker.current.value = "";
+  }
   const modal = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLInputElement>(null),
     terms = useRef<HTMLTextAreaElement>(null);
@@ -48,7 +85,14 @@ export function Creator({
           submit={async (v) => {
             setSaving(true);
             try {
-              await save({ ...v, budget: Number(v.budget) });
+              if (processing || issue)
+                throw Error("Finish or remove the artwork first.");
+              await save({
+                ...v,
+                budget: Number(v.budget),
+                artwork: art || undefined,
+              });
+              clearArt();
               modal.current?.close();
             } finally {
               setSaving(false);
@@ -104,18 +148,50 @@ export function Creator({
               required
             />
           </label>
+
           {social && (
-            <label>
-              Public link to shareable artwork or media kit
-              <input
-                type="url"
-                name="asset"
-                required
-                pattern="https://.+"
-                placeholder="https://"
-                maxLength={1000}
-              />
-            </label>
+            <div className="artwork">
+              <label>
+                Campaign artwork (optional)
+                <input
+                  type="file"
+                  ref={picker}
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return clearArt();
+                    const request = ++version.current;
+                    fail("");
+                    setArt("");
+                    processImage(true);
+                    try {
+                      const result = await prepareArtwork(file);
+                      if (version.current === request) setArt(result);
+                    } catch (err) {
+                      if (version.current === request) fail(String(err));
+                    } finally {
+                      if (version.current === request) processImage(false);
+                    }
+                  }}
+                />
+              </label>
+              <small>
+                JPEG, PNG or WebP · Up to 15 MB. Published artwork is public and
+                downloadable.
+              </small>
+              {processing && <p role="status">Preparing artwork…</p>}
+              {issue && <p role="alert">{issue}</p>}
+              {art && <img alt="Artwork preview" src={art} />}
+              {(issue || art || processing) && (
+                <button
+                  type="button"
+                  className="sample-brief"
+                  onClick={clearArt}
+                >
+                  Remove artwork
+                </button>
+              )}
+            </div>
           )}
           <div className="pair">
             <label>
@@ -127,7 +203,7 @@ export function Creator({
               <input type="date" name="end" required />
             </label>
           </div>
-          <button>Publish campaign</button>
+          <button disabled={processing || !!issue}>Publish campaign</button>
         </Form>
       </dialog>
     </>

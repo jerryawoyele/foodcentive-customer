@@ -9,7 +9,12 @@ export type Campaign = {
   start: string;
   end: string;
 };
-export type Listing = Campaign & { restaurant: string; area: string };
+export type Listing = Campaign & {
+  ref: string | null;
+  has_artwork: boolean;
+  restaurant: string;
+  area: string;
+};
 export type Review = Pick<Campaign, "title" | "start" | "end"> & {
   id: number;
   email: string;
