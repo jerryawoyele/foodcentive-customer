@@ -1,6 +1,12 @@
 import Choice from "./Choice";
 import { Loader } from "./ui";
-import { useContext, useEffect, useRef, useState } from "react";
+import {
+  useLayoutEffect,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Customer, Heart } from "./Customer";
 import { api, Icon } from "./ui";
 type Store = { ref: string; restaurant: string; area: string };
@@ -56,7 +62,7 @@ const key = (s: Story) => (s.url ? "video-" + s.id : s.ref);
 const photo = (s: Story) => images["../dish" + s.id + ".jpg"];
 const storeLink = (s: Store) =>
   "/discover?restaurant=" + encodeURIComponent(s.ref);
-const query = new URLSearchParams(location.search);
+
 function Reel({ story: s, active }: { story: Story; active: boolean }) {
   const { user } = useContext(Customer);
   const video = useRef<HTMLVideoElement>(null);
@@ -88,7 +94,15 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
       ) : (
         <>
           <img className="ambient" src={photo(s)} alt="" loading="lazy" />
-          {active ? (
+          <img
+            className="still"
+            width={540}
+            height={960}
+            src={poster(s.id)}
+            alt=""
+            loading={active ? "eager" : "lazy"}
+          />
+          {active && (
             <video
               ref={video}
               src={clips["../reel" + s.id + ".mp4"]}
@@ -109,15 +123,6 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
               }}
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
-            />
-          ) : (
-            <img
-              className="still"
-              width={540}
-              height={960}
-              src={poster(s.id)}
-              alt=""
-              loading="lazy"
             />
           )}
           <button
@@ -188,8 +193,10 @@ function Feed({ items }: { items: Story[] }) {
             : "smooth",
       });
   }
-  useEffect(() => {
-    const start = items.findIndex((s) => key(s) === query.get("story"));
+  useLayoutEffect(() => {
+    const target =
+      history.state?.story ?? new URLSearchParams(location.search).get("story");
+    const start = items.findIndex((s) => key(s) === target);
     if (start > 0) {
       current.current = start;
       jump(start, true);
@@ -326,6 +333,7 @@ function Feed({ items }: { items: Story[] }) {
     <div className="stage">
       <div
         className="reels"
+        data-story={items[index] ? key(items[index]) : undefined}
         ref={reels}
         aria-label="Review feed"
         onScroll={(e) => {
@@ -367,6 +375,7 @@ function Feed({ items }: { items: Story[] }) {
   );
 }
 export default function Browse({ discover }: { discover: boolean }) {
+  const query = new URLSearchParams(location.search);
   const { user } = useContext(Customer);
   const [catalog, setCatalog] = useState<Catalog>(),
     [failed, setFailed] = useState(false);

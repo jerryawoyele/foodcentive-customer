@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import Area from "./Area";
 import { Loader } from "./ui";
 import { lazy, Suspense, useState } from "react";
@@ -8,14 +9,6 @@ import "./theme.css";
 const Admin = lazy(() => import("./Admin"));
 const Join = lazy(() => import("./Join"));
 const Owner = lazy(() => import("./Owner"));
-const detail = /^\/campaigns\/(\d+)\/?$/.exec(location.pathname);
-const route = detail
-  ? "/campaigns"
-  : location.hash === "#owner"
-    ? "/dashboard"
-    : location.pathname === "/explore.html"
-      ? "/campaigns"
-      : location.pathname;
 import { useEffect, useRef } from "react";
 import { Customer, Profile, type User } from "./Customer";
 import Browse from "./Browse";
@@ -24,23 +17,6 @@ import "./interface.css";
 import "./refresh.css";
 import "./social.css";
 const Register = lazy(() => import("./Register"));
-const restaurant = [
-  "/restaurant",
-  "/restaurant-campaigns",
-  "/dashboard",
-].includes(route);
-const links = restaurant
-  ? [
-      ["/dashboard", "Dashboard"],
-      ["/restaurant-campaigns", "Campaigns"],
-      ["/restaurant", "Profile"],
-    ]
-  : [
-      ["/", "Trending"],
-      ["/discover", "Discover"],
-      ["/campaigns", "Campaigns"],
-      ["/profile", "Profile"],
-    ];
 window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") document.body.classList.add("keyboard");
 });
@@ -85,7 +61,89 @@ document.addEventListener(
   },
   true,
 );
+
+const customerPages = new Set([
+  "/",
+  "/index.html",
+  "/trending",
+  "/discover",
+  "/profile",
+  "/campaigns",
+]);
 function App() {
+  const [page, setPage] = useState(() => location.pathname + location.search);
+  const detail = /^\/campaigns\/(\d+)\/?$/.exec(location.pathname);
+  const route = detail
+    ? "/campaigns"
+    : location.hash === "#owner"
+      ? "/dashboard"
+      : location.pathname === "/explore.html"
+        ? "/campaigns"
+        : location.pathname;
+  const restaurant = [
+    "/restaurant",
+    "/restaurant-campaigns",
+    "/dashboard",
+  ].includes(route);
+  const links = restaurant
+    ? [
+        ["/dashboard", "Dashboard"],
+        ["/restaurant-campaigns", "Campaigns"],
+        ["/restaurant", "Profile"],
+      ]
+    : [
+        ["/", "Trending"],
+        ["/discover", "Discover"],
+        ["/campaigns", "Campaigns"],
+        ["/profile", "Profile"],
+      ];
+
+  useEffect(() => {
+    if (restaurant || !customerPages.has(location.pathname) || detail) return;
+    function switchPage() {
+      document
+        .querySelectorAll<HTMLDialogElement>("dialog[open]")
+        .forEach((d) => d.close());
+      flushSync(() => setPage(location.pathname + location.search));
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    function navigate(event: MouseEvent) {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const link =
+        event.target instanceof Element ? event.target.closest("a") : null;
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute("download") ||
+        link.origin !== location.origin ||
+        link.hash ||
+        !customerPages.has(link.pathname) ||
+        link.href === location.href
+      )
+        return;
+      event.preventDefault();
+      const story =
+        document.querySelector<HTMLElement>(".reels")?.dataset.story;
+      if (story) history.replaceState({ ...history.state, story }, "");
+      history.pushState(null, "", link.href);
+      switchPage();
+    }
+    document.addEventListener("click", navigate);
+    window.addEventListener("popstate", switchPage);
+    return () => {
+      document.removeEventListener("click", navigate);
+      window.removeEventListener("popstate", switchPage);
+    };
+  }, []);
+
   const [user, setUser] = useState<User | null>(),
     [error, setError] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
@@ -192,7 +250,7 @@ function App() {
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-        <Suspense fallback={<Loader />}>
+        <Suspense key={page} fallback={<Loader />}>
           {route === "/admin" ? (
             <Admin />
           ) : route === "/restaurant" ? (
