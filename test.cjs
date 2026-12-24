@@ -110,6 +110,19 @@ server.listen(0, "127.0.0.1", async () => {
     const diner = "diner@example.com";
     await google(diner);
     await call("admin", {}, "", 403);
+
+    await call("save-profile", {
+      name: "Creator",
+      handle: "creator_24",
+      bio: "Local food",
+      color: 1,
+    });
+    await call("area", { area: "Ikeja" });
+    await call("area", { area: "1 Road" }, "", 400);
+    const updated = (await call("profile")).user;
+    assert.equal(updated.handle, "creator_24");
+    assert.equal(updated.area, "Ikeja");
+    await call("spending", { id, spent: 100, previous: 0 }, "", 400);
     const customerId = (await call("profile")).user.id;
     await call("like", like);
     await call("logout");
@@ -192,6 +205,14 @@ server.listen(0, "127.0.0.1", async () => {
     const image = await fetch(url + "api/artwork?id=" + picture.id);
     assert.equal(image.headers.get("content-type"), "image/jpeg");
     assert.ok((await image.arrayBuffer()).byteLength > 4096);
+
+    await call("spending", { id, spent: 100001, previous: 0 }, "", 400);
+    await call("spending", { id, spent: 30000, previous: 0 });
+    await call("spending", { id, spent: 50000, previous: 0 }, "", 400);
+    assert.equal(
+      (await call("discover")).campaigns.find((c) => c.id === id).spent,
+      30000,
+    );
     const { id: social } = await call("social", campaign);
     const cards = (await call("discover")).campaigns;
     assert.equal(cards.find((c) => c.id === social).has_artwork, false);

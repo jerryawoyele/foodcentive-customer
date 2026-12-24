@@ -1,3 +1,4 @@
+const areas = require("./src/areas.json");
 const { createServer } = require("node:http");
 const { db, ready, one, many, run } = require("./database.cjs");
 const { randomUUID } = require("node:crypto");
@@ -59,7 +60,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
+          "SELECT id,name,email,google_verified,handle,bio,color,area FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
@@ -141,6 +142,86 @@ async function customerApi(route, data, req, res) {
     ]);
     return { signedIn: true };
   }
+  if (["save-profile", "area", "spending"].includes(route) && !me) {
+    res.statusCode = 401;
+    return invalid("Sign in to continue.");
+  }
+  if (route === "area") {
+    if (data.suggest === true) {
+      let city = "";
+      try {
+        city = decodeURIComponent(
+          req.headers["x-vercel-ip-city"] || "",
+        ).toLowerCase();
+      } catch {}
+      const match = areas.find((a) => a.toLowerCase() === city);
+      return {
+        suggestion:
+          req.headers["x-vercel-ip-country"] === "NG" &&
+          req.headers["x-vercel-ip-country-region"] === "LA"
+            ? match || ""
+            : "",
+      };
+    }
+    if (data.area !== "" && !areas.includes(data.area))
+      return invalid("Choose a Lagos local government.");
+    await run("UPDATE customers SET area=$1 WHERE id=$2", data.area, me.id);
+    return { saved: true };
+  }
+  if (route === "save-profile") {
+    const name = clean(data.name, 60),
+      handle = clean(data.handle, 25).toLowerCase(),
+      bio = clean(data.bio, 160);
+    if (
+      !name ||
+      !/^([a-z][a-z0-9_]{2,24})?$/.test(handle) ||
+      /^user_\d+$/.test(handle) ||
+      !Number.isInteger(data.color) ||
+      data.color < 0 ||
+      data.color > 4 ||
+      typeof data.bio !== "string" ||
+      data.bio.length > 160
+    )
+      return invalid(
+        "Use a name and a 3–25 character username starting with a letter, or leave username blank.",
+      );
+    try {
+      await run(
+        "UPDATE customers SET name=$1,handle=$2,bio=$3,color=$4 WHERE id=$5",
+        name,
+        handle || null,
+        bio,
+        data.color,
+        me.id,
+      );
+    } catch (e) {
+      if (e.code === "23505") return invalid("That username is taken.");
+      throw e;
+    }
+    return { saved: true };
+  }
+  if (route === "spending") {
+    if (
+      !Number.isSafeInteger(data.id) ||
+      !Number.isSafeInteger(data.spent) ||
+      data.spent < 0 ||
+      data.spent > 999999999 ||
+      !Number.isSafeInteger(data.previous)
+    )
+      return invalid("Check your spending amount.");
+    const saved = await one(
+      `WITH changed AS (UPDATE campaigns SET spent=$1 WHERE id=$2 AND spent=$3 AND budget >= $1 AND ($4 OR ref IN (SELECT ref FROM owners WHERE manager=$5 AND approved=1)) RETURNING id) INSERT INTO admin_events(actor,category,target,decision) SELECT $5,'campaigns',id::text,$6 FROM changed RETURNING id`,
+      data.spent,
+      data.id,
+      data.previous,
+      isAdmin(me),
+      me.id,
+      "Recorded ₦" + data.spent + " spent",
+    );
+    return (
+      saved || invalid("Check the budget or refresh to get the latest balance.")
+    );
+  }
   if (route === "profile")
     return {
       user: me
@@ -148,10 +229,14 @@ async function customerApi(route, data, req, res) {
             id: me.id,
             email: me.email,
             name: me.name,
+            handle: me.handle,
+            bio: me.bio,
+            color: me.color,
+            area: me.area,
             admin: isAdmin(me),
             business: business(me),
             joins: await many(
-              "SELECT campaign,decision,purchased FROM receipts WHERE buyer=$1 ORDER BY issued DESC",
+              'SELECT campaign,decision,purchased,title,c."end" AS closes FROM receipts JOIN campaigns c ON c.id=campaign WHERE buyer=$1 ORDER BY issued DESC',
               me.id,
             ),
             likes: (
@@ -236,7 +321,7 @@ async function api(route, data, key, me) {
       return invalid("Sign in with the matching business account.");
     return register(data, me.id);
   }
-  const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
+  const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,c.spent,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
   if (route === "discover")
     return { campaigns: await many(select + " ORDER BY id DESC", today) };
   if (route === "join" || route === "submit") {

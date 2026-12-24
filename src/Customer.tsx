@@ -1,11 +1,22 @@
 import EmailSignIn from "./EmailSignIn";
 import { Loader } from "./ui";
-import { createContext, useContext } from "react";
+import { createContext, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
+  id: number;
+  area: string;
+  handle?: string;
+  bio: string;
+  color: number;
   business?: boolean;
-  joins: { campaign: number; decision: string; purchased: string }[];
+  joins: {
+    title: string;
+    closes: string;
+    campaign: number;
+    decision: string;
+    purchased: string;
+  }[];
   admin?: boolean;
   name: string;
   email: string;
@@ -58,65 +69,7 @@ function ManageRestaurant() {
 export function Profile() {
   const { user } = useContext(Customer);
   if (user === undefined) return <Loader />;
-  if (user)
-    return (
-      <div className="column">
-        {user.business && !user.admin && <ManageRestaurant />}
-        {user.admin && (
-          <a className="manage" href="/admin">
-            <Icon name="Dashboard" />
-            <span>Open admin dashboard</span>
-            <Icon name="Arrow" />
-          </a>
-        )}
-        <section className="banner">
-          <div className="eyebrow">
-            {user.admin ? "Admin profile" : "Customer profile"}
-          </div>
-          <h1>{user.name}</h1>
-          {user.email}
-          <Form
-            submit={async () => {
-              await api("logout");
-              location.assign("/");
-            }}
-          >
-            <button>Sign out</button>
-          </Form>
-        </section>
-        <h2>Liked videos ({user.likes.length})</h2>
-        {user.likes.length ? (
-          <a href="/?liked=1">Watch liked videos →</a>
-        ) : (
-          <p>Tap the heart on a video to save it here.</p>
-        )}
-        <h2>My campaigns</h2>
-        {user.joins.some(
-          (j) => !user.entries.some((e) => e.campaign === j.campaign),
-        ) && (
-          <p>
-            <a href="/campaigns?filter=Joined">
-              Check receipts and finish joined campaigns →
-            </a>
-          </p>
-        )}
-        {user.entries.length ? (
-          user.entries.map((e) => (
-            <article key={e.url}>
-              <div className="eyebrow">
-                {e.restaurant} · {e.status}
-              </div>
-              <h3>{e.title}</h3>
-              <a href={e.url} target="_blank" rel="noreferrer">
-                View video ↗
-              </a>
-            </article>
-          ))
-        ) : (
-          <a href="/campaigns">Explore campaigns →</a>
-        )}
-      </div>
-    );
+  if (user) return <SocialProfile user={user} />;
   return (
     <div className="column account">
       <ManageRestaurant />
@@ -129,6 +82,204 @@ export function Profile() {
         <GoogleSignIn />
         <EmailSignIn />
       </article>
+    </div>
+  );
+}
+
+function SocialProfile({ user }: { user: User }) {
+  const editor = useRef<HTMLDialogElement>(null);
+  const [tab, select] = useState("Videos"),
+    [color, paint] = useState(user.color);
+  const joins = user.joins.filter(
+    (j, i, a) => a.findIndex((x) => x.campaign === j.campaign) === i,
+  );
+  const colors = ["#dfff65", "#d9ccff", "#ffba93", "#8de1cb", "#ffb9cd"];
+  return (
+    <div className="column social-home">
+      {user.admin ? (
+        <a className="manage" href="/admin">
+          <Icon name="Dashboard" />
+          <span>Open admin dashboard</span>
+          <Icon name="Arrow" />
+        </a>
+      ) : user.business ? (
+        <ManageRestaurant />
+      ) : null}
+      <article className="identity">
+        <div
+          className="cover"
+          style={{ backgroundColor: colors[user.color] }}
+        />
+        <div className="persona">
+          <span
+            className="monogram"
+            style={{ backgroundColor: colors[user.color] }}
+          >
+            {user.name
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((x) => x[0])
+              .join("")
+              .toUpperCase()}
+          </span>
+          <button
+            onClick={() => {
+              paint(user.color);
+              editor.current?.showModal();
+            }}
+          >
+            Edit profile
+          </button>
+        </div>
+        <h1>{user.name}</h1>
+        <div className="byline">
+          @{user.handle || "user_" + user.id}
+          {user.area && " · " + user.area + ", Lagos"}
+        </div>
+        {user.bio && <p>{user.bio}</p>}
+        <div className="counts">
+          {[
+            ["Videos", user.entries.length],
+            ["Liked", user.likes.length],
+            ["Campaigns", joins.length],
+          ].map(([name, total]) => (
+            <button
+              key={name}
+              aria-pressed={tab === name}
+              onClick={() => select(String(name))}
+            >
+              <b>{total}</b>
+              {name}
+            </button>
+          ))}
+        </div>
+      </article>
+      {tab === "Videos" &&
+        (user.entries.length ? (
+          user.entries.map((e) => (
+            <article key={e.url}>
+              <div className="eyebrow">
+                {e.restaurant} · {e.status}
+              </div>
+              <h3>{e.title}</h3>
+              <a href={e.url} target="_blank" rel="noreferrer">
+                Watch video ↗
+              </a>
+            </article>
+          ))
+        ) : (
+          <article>
+            <h2>Your videos</h2>
+            <p>Join a campaign and submit your first video to see it here.</p>
+            <a href="/campaigns">Explore campaigns →</a>
+          </article>
+        ))}
+      {tab === "Liked" && (
+        <article>
+          <h2>Liked videos</h2>
+          <p>
+            Keep your favourite food finds here by tapping the heart on
+            Trending.
+          </p>
+          <a href={user.likes.length ? "/?liked=1" : "/"}>
+            {user.likes.length ? "Watch liked videos" : "Explore Trending"} →
+          </a>
+        </article>
+      )}
+      {tab === "Campaigns" &&
+        (joins.length ? (
+          joins.map((j) => (
+            <article key={j.campaign}>
+              <div className="eyebrow">
+                {user.entries.find((e) => e.campaign === j.campaign)?.status ||
+                  (j.decision === "Approved"
+                    ? "Joined"
+                    : "Receipt " + j.decision)}
+              </div>
+              <h3>{j.title}</h3>
+              {j.closes >=
+              new Date(Date.now() + 3600000).toISOString().slice(0, 10) ? (
+                <a href={"/campaigns/" + j.campaign}>Open campaign →</a>
+              ) : (
+                "Ended"
+              )}
+            </article>
+          ))
+        ) : (
+          <article>
+            <a href="/campaigns">Find your first campaign →</a>
+          </article>
+        ))}
+      <details className="creator">
+        <summary>Account settings</summary>
+        <p>{user.email}</p>
+        <Form
+          submit={async () => {
+            await api("logout");
+            location.assign("/");
+          }}
+        >
+          <button>Sign out</button>
+        </Form>
+      </details>
+      <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
+        <div className="modal-head">
+          <h2>Edit profile</h2>
+          <button aria-label="Close" onClick={() => editor.current?.close()}>
+            ×
+          </button>
+        </div>
+        <Form
+          submit={async (v) => {
+            await api("save-profile", { ...v, color });
+            location.reload();
+          }}
+        >
+          <label>
+            Display name
+            <input
+              required
+              maxLength={60}
+              name="name"
+              defaultValue={user.name}
+            />
+          </label>
+          <label>
+            Username
+            <input
+              name="handle"
+              maxLength={25}
+              defaultValue={user.handle || ""}
+              placeholder="e.g. lagosfoodie"
+            />
+          </label>
+          <label>
+            Bio
+            <textarea
+              name="bio"
+              maxLength={160}
+              defaultValue={user.bio}
+              placeholder="What’s your favourite dish?"
+            />
+          </label>
+          <p>Profile colour</p>
+          <div className="swatches">
+            {colors.map((v, i) => (
+              <button
+                key={v}
+                type="button"
+                aria-label={["Lime", "Lavender", "Peach", "Mint", "Pink"][i]}
+                aria-pressed={color === i}
+                style={{ background: v }}
+                onClick={() => paint(i)}
+              >
+                {color === i ? "✓" : ""}
+              </button>
+            ))}
+          </div>
+          <button>Save changes</button>
+        </Form>
+      </dialog>
     </div>
   );
 }

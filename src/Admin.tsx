@@ -1,3 +1,4 @@
+import { Spending } from "./Budget";
 import Choice from "./Choice";
 import { Creator, Proof } from "./CampaignTools";
 import { Loader } from "./ui";
@@ -36,6 +37,7 @@ type Row = {
   likes: number;
   title: string;
   budget?: number;
+  spent?: number;
   terms: string;
   start: string;
   end: string;
@@ -401,6 +403,10 @@ export default function Admin() {
                     <summary>Reward terms</summary>
                     {r.terms}
                   </details>
+                  <Spending
+                    item={{ ...r, id: Number(r.id) }}
+                    refresh={() => load()}
+                  />
                 </div>
                 <div className="decisions">
                   {action(r, r.paused ? "resume" : "pause", r.paused, r.title)}

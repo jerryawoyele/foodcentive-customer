@@ -1,3 +1,4 @@
+import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
 import { Customer } from "./Customer";
@@ -175,13 +176,10 @@ export default function Join({ id }: { id?: string }) {
                   {c.ref ? " · " + c.area : ""}
                   {progress ? " · " + progress : ""}
                 </small>
+                <Balance item={c} />
                 <div className="tile-bottom">
-                  <strong>
-                    {c.budget
-                      ? "₦" + c.budget.toLocaleString("en-NG") + " budget"
-                      : "View rewards"}
-                  </strong>
                   <span>
+                    {" "}
                     View campaign <Icon name="Arrow" />
                   </span>
                 </div>
@@ -250,11 +248,7 @@ function CampaignPage({
           <p>
             {formatDate(c.start)} – {formatDate(c.end, true)} · Lagos time
           </p>
-          {c.budget && (
-            <strong className="campaign-money">
-              ₦{c.budget.toLocaleString("en-NG")} total budget
-            </strong>
-          )}
+          <Balance item={c} />
         </div>
       </section>
       <div className="campaign-columns">
@@ -262,18 +256,14 @@ function CampaignPage({
           <h2>Brief and reward terms</h2>
           <p>{c.terms}</p>
           {c.has_artwork && (
-            <a
-              className="artwork"
-              href={"/api/artwork?id=" + c.id}
-              download={"FoodCentive-" + c.id + ".jpg"}
-            >
+            <div className="artwork">
+              {" "}
               <img
                 loading="lazy"
                 alt={c.title + " campaign artwork"}
                 src={"/api/artwork?id=" + c.id}
               />
-              Download artwork ↓
-            </a>
+            </div>
           )}
           {c.asset && (
             <p>

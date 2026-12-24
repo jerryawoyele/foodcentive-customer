@@ -1,3 +1,4 @@
+import Area from "./Area";
 import { Loader } from "./ui";
 import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -21,6 +22,7 @@ import Browse from "./Browse";
 import "./customer.css";
 import "./interface.css";
 import "./refresh.css";
+import "./social.css";
 const Register = lazy(() => import("./Register"));
 const restaurant = [
   "/restaurant",
@@ -128,6 +130,7 @@ function App() {
             </a>
           ))}
         </nav>
+        <Area />
       </header>
       <main
         className={
@@ -166,9 +169,7 @@ function App() {
           <Icon name="Profile" />
         </span>
         <h2 id="prompt-title">Sign in to continue</h2>
-        <p>
-          Like videos and join restaurant campaigns with a customer account.
-        </p>
+        <p>Sign in to set your area, like videos and join campaigns.</p>
         <a
           className="pill"
           href={detail ? "/profile?campaign=" + detail[1] : "/profile"}

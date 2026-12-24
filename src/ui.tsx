@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 export type Campaign = {
   asset?: string;
   budget?: number;
+  spent?: number;
   paused?: boolean;
   id: number;
   title: string;

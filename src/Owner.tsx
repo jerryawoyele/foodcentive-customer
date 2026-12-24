@@ -1,3 +1,4 @@
+import { Spending } from "./Budget";
 import { useState, useContext, useEffect } from "react";
 import { api, Form, Details, Loader, type Account } from "./ui";
 import { Customer } from "./Customer";
@@ -126,6 +127,7 @@ export default function Owner() {
                               : "Active"}
                       </div>
                       <Details item={c} />
+                      <Spending item={c} refresh={() => show(account.ref)} />
                     </article>
                   ))}
                 </>
