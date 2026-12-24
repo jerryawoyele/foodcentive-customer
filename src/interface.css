@@ -789,7 +789,7 @@ body:has(.campaign-modal[open]) {
   font-size: 14px;
   width: auto;
 }
-.campaign-modal button:not([type]) {
+.campaign-modal form button:not([type]) {
   margin-top: 20px;
   width: 100%;
 }

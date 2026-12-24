@@ -1,4 +1,4 @@
-const areas = require("./src/areas.json");
+const { cities, suggest } = require("./geo.cjs");
 const { createServer } = require("node:http");
 const { db, ready, one, many, run } = require("./database.cjs");
 const { randomUUID } = require("node:crypto");
@@ -60,7 +60,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified,handle,bio,color,area FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
+          "SELECT id,name,email,google_verified,handle,bio,color,area,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
@@ -142,28 +142,48 @@ async function customerApi(route, data, req, res) {
     ]);
     return { signedIn: true };
   }
-  if (["save-profile", "area", "spending"].includes(route) && !me) {
+  if (
+    ["save-profile", "preferences", "logout-all", "area", "spending"].includes(
+      route,
+    ) &&
+    !me
+  ) {
     res.statusCode = 401;
     return invalid("Sign in to continue.");
   }
+
+  if (route === "logout-all") {
+    await run("DELETE FROM sessions WHERE customer=$1", me.id);
+    cookie("", 0);
+    return {};
+  }
+  if (route === "preferences") {
+    if (
+      typeof data.autoplay !== "boolean" ||
+      typeof data.motion !== "boolean" ||
+      !(data.area === "" || cities.includes(data.area))
+    )
+      return invalid("Check your preferences.");
+    await run(
+      "UPDATE customers SET autoplay=$1,reduce_motion=$2,area=$3 WHERE id=$4",
+      data.autoplay,
+      data.motion,
+      data.area,
+      me.id,
+    );
+    return { saved: true };
+  }
   if (route === "area") {
     if (data.suggest === true) {
-      let city = "";
-      try {
-        city = decodeURIComponent(
-          req.headers["x-vercel-ip-city"] || "",
-        ).toLowerCase();
-      } catch {}
-      const match = areas.find((a) => a.toLowerCase() === city);
       return {
-        suggestion:
-          req.headers["x-vercel-ip-country"] === "NG" &&
-          req.headers["x-vercel-ip-country-region"] === "LA"
-            ? match || ""
-            : "",
+        suggestion: suggest(
+          req.headers["x-vercel-ip-city"],
+          req.headers["x-vercel-ip-country-region"],
+          req.headers["x-vercel-ip-country"],
+        ),
       };
     }
-    if (data.area !== "" && !areas.includes(data.area))
+    if (data.area !== "" && !cities.includes(data.area))
       return invalid("Choose a Lagos local government.");
     await run("UPDATE customers SET area=$1 WHERE id=$2", data.area, me.id);
     return { saved: true };
@@ -233,6 +253,8 @@ async function customerApi(route, data, req, res) {
             bio: me.bio,
             color: me.color,
             area: me.area,
+            autoplay: me.autoplay,
+            motion: me.reduce_motion,
             admin: isAdmin(me),
             business: business(me),
             joins: await many(
@@ -669,6 +691,7 @@ const server = createServer(async (req, res) => {
         "index.html",
         "discover",
         "profile",
+        "settings",
         "restaurant",
         "trending",
         "campaigns",

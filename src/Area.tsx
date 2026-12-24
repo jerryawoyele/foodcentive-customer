@@ -2,85 +2,102 @@ import { useState, useRef, useContext } from "react";
 import { Customer } from "./Customer";
 import { api, Form, Icon } from "./ui";
 import areas from "./areas.json";
+export function areaLabel(value: string) {
+  return !value ? "Not Set" : value === "Lagos" ? "Lagos" : value + ", Lagos";
+}
+export function AreaSelect({
+  area,
+  change,
+}: {
+  area: string;
+  change: (area: string) => void;
+}) {
+  return (
+    <label>
+      Local government
+      <select value={area} onChange={(e) => change(e.target.value)}>
+        <option value="">Not Set</option>
+        {area && !areas.includes(area) && (
+          <option value={area}>{areaLabel(area)}</option>
+        )}
+        {areas.map((a) => (
+          <option key={a} value={a}>
+            {areaLabel(a)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 export default function Area() {
   const { user, prompt } = useContext(Customer);
   const modal = useRef<HTMLDialogElement>(null);
   const [area, set] = useState(""),
-    [message, say] = useState(""),
-    [busy, wait] = useState(false);
+    [manual, toggle] = useState(false);
+  const label = areaLabel(user?.area || "");
   return (
     <>
       <button
         className="area-pill"
-        title={user?.area ? user.area + ", Lagos" : "Not Set"}
-        aria-label={
-          "Location: " + (user?.area ? user.area + ", Lagos" : "Not Set")
-        }
+        aria-label={"Location: " + label}
+        title={label}
         onClick={() => {
           if (!user) return prompt();
           set(user.area);
-          say("");
+          toggle(false);
           modal.current?.showModal();
         }}
       >
         <Icon name="Pin" />
-        <span>{user?.area ? user.area + ", Lagos" : "Not Set"}</span>
+        <span>{label}</span>
       </button>
       <dialog className="campaign-modal" ref={modal} aria-label="Location">
         <div className="modal-head">
           <h2>Your area</h2>
-          <button aria-label="Close" onClick={() => modal.current?.close()}>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => modal.current?.close()}
+          >
             ×
           </button>
         </div>
         <Form
           submit={async () => {
-            await api("area", { area });
+            let next = area;
+            if (!manual) {
+              try {
+                next = (
+                  await api<{ suggestion: string }>("area", { suggest: true })
+                ).suggestion;
+              } catch {
+                next = "";
+              }
+              if (!modal.current?.open) return;
+              if (!next) {
+                toggle(true);
+                return;
+              }
+            }
+            await api("area", { area: next });
             location.reload();
           }}
         >
-          <p>
-            Choose your local government in Lagos or use an approximate network
-            location. We only save your selection and never request GPS.
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              wait(true);
-              try {
-                const { suggestion } = await api<{ suggestion: string }>(
-                  "area",
-                  { suggest: true },
-                );
-                if (suggestion) set(suggestion);
-                say(
-                  suggestion
-                    ? "Check the suggested area before saving."
-                    : "We couldn’t identify your local government. Select it below.",
-                );
-              } catch {
-                say("Select your area manually.");
-              } finally {
-                wait(false);
-              }
-            }}
-          >
-            {busy ? "Checking…" : "Use approximate location"}
-          </button>
-          <p role="status">{message}</p>
-          <label>
-            Local government
-            <select value={area} onChange={(e) => set(e.target.value)}>
-              <option value="">Not Set</option>
-              {areas.map((a) => (
-                <option key={a} value={a}>
-                  {a}, Lagos
-                </option>
-              ))}
-            </select>
-          </label>
-          <button disabled={busy}>Save location</button>
+          {manual ? (
+            <>
+              <p>Choose your Lagos local government instead.</p>
+              <AreaSelect area={area} change={set} />
+            </>
+          ) : (
+            <>
+              <p>
+                Use your network to find and save your city or area. We never
+                request GPS coordinates.
+              </p>
+              {user?.area && <p>Current area · {label}</p>}
+            </>
+          )}
+          <button>{manual ? "Save area" : "Use approximate location"}</button>
         </Form>
       </dialog>
     </>

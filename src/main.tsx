@@ -49,6 +49,42 @@ window.addEventListener(
   () => document.body.classList.remove("keyboard"),
   true,
 );
+
+let outside: HTMLDialogElement | null = null;
+function backdrop(e: MouseEvent) {
+  const dialog = e.target;
+  if (!(dialog instanceof HTMLDialogElement)) return null;
+  const r = dialog.getBoundingClientRect();
+  return e.clientX < r.left ||
+    e.clientX > r.right ||
+    e.clientY < r.top ||
+    e.clientY > r.bottom
+    ? dialog
+    : null;
+}
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    outside = backdrop(e);
+  },
+  true,
+);
+document.addEventListener(
+  "click",
+  (e) => {
+    const d = backdrop(e);
+    if (
+      d &&
+      d === outside &&
+      d.open &&
+      !d.querySelector("fieldset:disabled") &&
+      d.dispatchEvent(new Event("cancel", { cancelable: true }))
+    )
+      d.close();
+    outside = null;
+  },
+  true,
+);
 function App() {
   const [user, setUser] = useState<User | null>(),
     [error, setError] = useState("");
@@ -66,6 +102,14 @@ function App() {
           location.replace("/campaigns/" + resume);
           return;
         }
+        if (route === "/settings" && !r.user) {
+          location.replace("/profile");
+          return;
+        }
+        document.documentElement.classList.toggle(
+          "less-motion",
+          !!r.user?.motion,
+        );
         setUser(r.user);
         if (r.offline)
           setError(
@@ -113,6 +157,7 @@ function App() {
           <img src="/favicon.svg" width="36" height="36" alt="" />
           FoodCentive
         </a>
+        <Area />
         <nav aria-label={restaurant ? "Restaurant" : "Customer"}>
           {links.map(([url, label]) => (
             <a
@@ -130,7 +175,6 @@ function App() {
             </a>
           ))}
         </nav>
-        <Area />
       </header>
       <main
         className={
@@ -157,7 +201,7 @@ function App() {
             <Owner />
           ) : route === "/campaigns" ? (
             <Join id={detail?.[1]} />
-          ) : route === "/profile" ? (
+          ) : route === "/profile" || route === "/settings" ? (
             <Profile />
           ) : (
             <Browse discover={route === "/discover"} />

@@ -1,9 +1,13 @@
+import { areaLabel } from "./Area";
+import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
 import { Loader } from "./ui";
-import { createContext, useRef, useState, useContext } from "react";
+import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
+  autoplay: boolean;
+  motion: boolean;
   id: number;
   area: string;
   handle?: string;
@@ -69,6 +73,8 @@ function ManageRestaurant() {
 export function Profile() {
   const { user } = useContext(Customer);
   if (user === undefined) return <Loader />;
+  if (user && location.pathname === "/settings")
+    return <Settings user={user} />;
   if (user) return <SocialProfile user={user} />;
   return (
     <div className="column account">
@@ -90,6 +96,12 @@ function SocialProfile({ user }: { user: User }) {
   const editor = useRef<HTMLDialogElement>(null);
   const [tab, select] = useState("Videos"),
     [color, paint] = useState(user.color);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has("edit")) {
+      editor.current?.showModal();
+      history.replaceState(null, "", "/profile");
+    }
+  }, []);
   const joins = user.joins.filter(
     (j, i, a) => a.findIndex((x) => x.campaign === j.campaign) === i,
   );
@@ -134,14 +146,14 @@ function SocialProfile({ user }: { user: User }) {
         <h1>{user.name}</h1>
         <div className="byline">
           @{user.handle || "user_" + user.id}
-          {user.area && " · " + user.area + ", Lagos"}
+          {user.area && " · " + areaLabel(user.area)}
         </div>
         {user.bio && <p>{user.bio}</p>}
         <div className="counts">
           {[
             ["Videos", user.entries.length],
-            ["Liked", user.likes.length],
             ["Campaigns", joins.length],
+            ["Liked", user.likes.length],
           ].map(([name, total]) => (
             <button
               key={name}
@@ -210,22 +222,17 @@ function SocialProfile({ user }: { user: User }) {
             <a href="/campaigns">Find your first campaign →</a>
           </article>
         ))}
-      <details className="creator">
-        <summary>Account settings</summary>
-        <p>{user.email}</p>
-        <Form
-          submit={async () => {
-            await api("logout");
-            location.assign("/");
-          }}
-        >
-          <button>Sign out</button>
-        </Form>
-      </details>
+      <a className="settings-link" href="/settings">
+        Account settings <Icon name="Arrow" />
+      </a>
       <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
         <div className="modal-head">
           <h2>Edit profile</h2>
-          <button aria-label="Close" onClick={() => editor.current?.close()}>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => editor.current?.close()}
+          >
             ×
           </button>
         </div>

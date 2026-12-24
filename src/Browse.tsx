@@ -58,6 +58,7 @@ const storeLink = (s: Store) =>
   "/discover?restaurant=" + encodeURIComponent(s.ref);
 const query = new URLSearchParams(location.search);
 function Reel({ story: s, active }: { story: Story; active: boolean }) {
+  const { user } = useContext(Customer);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false),
     [details, setDetails] = useState(false);
@@ -66,9 +67,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
     if (!active) {
       setPlaying(false);
       setDetails(false);
-    } else if (clip && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    } else if (
+      clip &&
+      user !== undefined &&
+      user?.autoplay !== false &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
       clip.play().catch(() => {});
-  }, [active]);
+  }, [active, user?.autoplay, user === undefined]);
   return (
     <section className="reel" aria-label={s.title} aria-hidden={!active}>
       {s.url ? (
@@ -175,7 +181,9 @@ function Feed({ items }: { items: Story[] }) {
       el.scrollTo({
         top: Math.min(items.length - 1, Math.max(0, i)) * el.clientHeight,
         behavior:
-          instant || matchMedia("(prefers-reduced-motion: reduce)").matches
+          instant ||
+          document.documentElement.classList.contains("less-motion") ||
+          matchMedia("(prefers-reduced-motion: reduce)").matches
             ? "instant"
             : "smooth",
       });

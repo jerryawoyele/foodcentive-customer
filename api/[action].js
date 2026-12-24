@@ -4,6 +4,8 @@ const actions = new Set([
   "profile",
   "area",
   "save-profile",
+  "preferences",
+  "logout-all",
   "spending",
   "discover",
   "restaurants",

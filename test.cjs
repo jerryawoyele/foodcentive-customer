@@ -122,6 +122,27 @@ server.listen(0, "127.0.0.1", async () => {
     const updated = (await call("profile")).user;
     assert.equal(updated.handle, "creator_24");
     assert.equal(updated.area, "Ikeja");
+    const { suggest } = require("./geo.cjs");
+    assert.equal(suggest("Lagos", "LA", "NG"), "Lagos");
+    assert.equal(
+      suggest("Victoria%20Island", "Lagos", "NG"),
+      "Victoria Island",
+    );
+    assert.equal(suggest("Ikeja", "NG-LA", "NG"), "Ikeja");
+    assert.equal(suggest("", "LA", "NG"), "");
+    assert.equal(suggest("London", "ENG", "GB"), "");
+    await call("preferences", { area: "Lekki", motion: true, autoplay: false });
+    const prefs = (await call("profile")).user;
+    assert.equal(prefs.area, "Lekki");
+    assert.equal(prefs.motion, true);
+    assert.equal(prefs.autoplay, false);
+    await call(
+      "preferences",
+      { area: "123 Street", motion: false, autoplay: true },
+      "",
+      400,
+    );
+
     await call("spending", { id, spent: 100, previous: 0 }, "", 400);
     const customerId = (await call("profile")).user.id;
     await call("like", like);
@@ -284,6 +305,8 @@ server.listen(0, "127.0.0.1", async () => {
     await call("email-confirm", { code: otp });
     assert.equal((await call("profile")).user.admin, false);
     await call("admin", {}, "", 403);
+    await call("logout-all");
+    assert.equal((await call("profile")).user, null);
     await call("email-start", { email: "expired@example.com" });
     await db.exec("UPDATE email_codes SET expires=0");
     await call("email-confirm", { code: otp }, "", 400);
@@ -298,6 +321,8 @@ server.listen(0, "127.0.0.1", async () => {
     await call("email-confirm", { code: otp }, "", 400);
     global.fetch = nativeFetch;
     cookie = adminCookie;
+    await call("admin", {}, "", 401);
+    await google("admin@gmail.com");
     const { revision } = await call("admin");
     assert.deepEqual(await call("admin", { revision }), { unchanged: true });
     await db.exec("UPDATE campaigns SET paused=true");
@@ -310,6 +335,7 @@ server.listen(0, "127.0.0.1", async () => {
       "trending",
       "discover",
       "profile",
+      "settings",
       "restaurant",
       "campaigns",
       "admin",

@@ -1,4 +1,4 @@
-import areas from "../../src/areas.json";
+import geo from "../../geo.cjs";
 // Keep API requests same-origin for Pages sessions, with a single PostgreSQL backend.
 export async function onRequest({ request }) {
   const url = new URL(request.url);
@@ -34,13 +34,14 @@ export async function onRequest({ request }) {
   if (url.pathname === "/api/area" && response.ok) {
     const value = await response.clone().json();
     if ("suggestion" in value) {
-      const city =
-        request.cf?.country === "NG" && request.cf?.regionCode === "LA"
-          ? request.cf.city?.toLowerCase()
-          : "";
-
       return Response.json(
-        { suggestion: areas.find((a) => a.toLowerCase() === city) || "" },
+        {
+          suggestion: geo.suggest(
+            request.cf?.city,
+            request.cf?.regionCode || request.cf?.region,
+            request.cf?.country,
+          ),
+        },
         { headers: { "Cache-Control": "no-store" } },
       );
     }
