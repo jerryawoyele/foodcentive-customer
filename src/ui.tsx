@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 export type Campaign = {
+  has_artwork?: boolean;
   asset?: string;
   budget?: number;
   spent?: number;
@@ -44,7 +45,9 @@ export async function api<T>(
   data: object = {},
   key?: string,
 ): Promise<T> {
-  const isPublic = action === "browse" || action === "discover";
+  const isPublic =
+    action === "browse" ||
+    (action === "discover" && !Object.hasOwn(data, "fresh"));
   const response = await fetch("/api/" + action, {
     method: isPublic ? "GET" : "POST",
     credentials: isPublic ? "omit" : "same-origin",
@@ -58,6 +61,8 @@ export async function api<T>(
   const result = await response.json().catch(() => null);
   if (!response.ok || !result)
     throw Error(result?.error || "Service unavailable. Please retry.");
+  if (action === "logout" || action === "logout-all")
+    sessionStorage.removeItem("fc-area");
   return result;
 }
 export function Form({
@@ -144,6 +149,8 @@ export function CopyCode({ value }: { value: string }) {
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     Refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4",
+    Close: "M6 6l12 12M18 6 6 18",
+    Gear: "M10 2h4l.8 2.5 2 .9 2.4-1 2.2 3.8-2 1.8.2 2-.2 2 2 1.8-2.2 3.8-2.4-1-2 .9L14 22h-4l-.8-2.5-2-.9-2.4 1-2.2-3.8 2-1.8-.2-2 .2-2-2-1.8 2.2-3.8 2.4 1 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0",
     Up: "M6 15l6-6 6 6",
     Down: "M6 9l6 6 6-6",
     Back: "M20 12H4m7-7-7 7 7 7",

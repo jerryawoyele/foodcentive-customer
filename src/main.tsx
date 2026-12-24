@@ -168,6 +168,7 @@ function App() {
           "less-motion",
           !!r.user?.motion,
         );
+        sessionStorage.setItem("fc-area", r.user?.area || "");
         setUser(r.user);
         if (r.offline)
           setError(
@@ -236,9 +237,12 @@ function App() {
       </header>
       <main
         className={
-          route === "/" || route === "/trending" || route === "/index.html"
+          (route === "/" || route === "/trending" || route === "/index.html") &&
+          new URLSearchParams(location.search).has("story")
             ? "trending"
-            : ""
+            : ["/", "/trending", "/index.html"].includes(route)
+              ? "grid-page"
+              : ""
         }
       >
         {restaurant && (

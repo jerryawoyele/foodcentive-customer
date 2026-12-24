@@ -235,6 +235,19 @@ server.listen(0, "127.0.0.1", async () => {
       30000,
     );
     const { id: social } = await call("social", campaign);
+
+    assert.ok((await call("profile")).user.owned.includes(social));
+    await call("social", {
+      ...campaign,
+      id: social,
+      title: "New creator brief",
+      budget: 200000,
+    });
+    await call("social", { ...campaign, id }, "", 400);
+    assert.equal(
+      (await call("discover")).campaigns.find((c) => c.id === social).title,
+      "New creator brief",
+    );
     const cards = (await call("discover")).campaigns;
     assert.equal(cards.find((c) => c.id === social).has_artwork, false);
     assert.equal(cards.find((c) => c.id === picture.id).has_artwork, true);
@@ -246,6 +259,7 @@ server.listen(0, "127.0.0.1", async () => {
       "",
       400,
     );
+    await call("social", { ...campaign, id: social }, "", 400);
     await call("join", { id: social });
     await call("submit", {
       ...entry,

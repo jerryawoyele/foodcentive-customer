@@ -34,7 +34,12 @@ export default function Area() {
   const modal = useRef<HTMLDialogElement>(null);
   const [area, set] = useState(""),
     [manual, toggle] = useState(false);
-  const label = areaLabel(user?.area || "");
+  const label =
+    user === undefined
+      ? sessionStorage.getItem("fc-area") === null
+        ? "…"
+        : areaLabel(sessionStorage.getItem("fc-area") || "")
+      : areaLabel(user?.area || "");
   return (
     <>
       <button
@@ -80,6 +85,7 @@ export default function Area() {
               }
             }
             await api("area", { area: next });
+            sessionStorage.setItem("fc-area", next);
             location.reload();
           }}
         >

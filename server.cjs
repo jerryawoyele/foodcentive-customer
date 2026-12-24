@@ -256,6 +256,14 @@ async function customerApi(route, data, req, res) {
             autoplay: me.autoplay,
             motion: me.reduce_motion,
             admin: isAdmin(me),
+            owned: isAdmin(me)
+              ? (
+                  await many(
+                    "SELECT target FROM admin_events WHERE actor=$1 AND category='campaigns' AND decision='create'",
+                    me.id,
+                  )
+                ).map((r) => Number(r.target))
+              : [],
             business: business(me),
             joins: await many(
               'SELECT campaign,decision,purchased,title,c."end" AS closes FROM receipts JOIN campaigns c ON c.id=campaign WHERE buyer=$1 ORDER BY issued DESC',
@@ -265,7 +273,7 @@ async function customerApi(route, data, req, res) {
               await many("SELECT story FROM likes WHERE customer=$1", me.id)
             ).map((r) => r.story),
             entries: await many(
-              "SELECT c.id campaign,title,COALESCE(restaurant,'FoodCentive') restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
+              "SELECT e.id,c.ref,c.id campaign,title,COALESCE(restaurant,'FoodCentive') restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
               me.id,
             ),
           }
@@ -277,7 +285,7 @@ async function customerApi(route, data, req, res) {
         "SELECT reference AS ref,restaurant,area FROM applications JOIN owners ON reference=ref WHERE approved=1 ORDER BY restaurant",
       ),
       stories: await many(
-        "SELECT e.id,e.url,c.title,c.ref,a.restaurant,a.area,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign JOIN applications a ON a.reference=c.ref JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND o.approved=1 AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
+        "SELECT e.id,e.url,c.title,c.ref,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area,(c.artwork IS NOT NULL) has_artwork,c.id campaign,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
       ),
     };
   if (
@@ -441,7 +449,10 @@ async function api(route, data, key, me) {
       )) || invalid("Receipt unavailable.")
     );
   }
+  const editing = route === "social" && data.id !== undefined;
   const social = route === "social" && isAdmin(me);
+  if (editing && (!social || !Number.isSafeInteger(data.id)))
+    return invalid("Only the creating admin can edit this campaign.");
   if (!social && !business(me))
     return invalid("Sign in with your business account.");
   const owner = social
@@ -506,7 +517,7 @@ async function api(route, data, key, me) {
       !terms ||
       !validDay(start) ||
       !validDay(end) ||
-      start < today ||
+      (!editing && start < today) ||
       end < start
     )
       return invalid(
@@ -541,6 +552,35 @@ async function api(route, data, key, me) {
       } catch {
         return invalid("Could not read the artwork. Try a smaller image.");
       }
+    }
+
+    if (editing) {
+      const row = await one(
+        `WITH changed AS (
+UPDATE campaigns c SET title=$1,terms=$2,start=$3,"end"=$4,budget=$5,
+artwork=CASE WHEN $6 THEN NULL ELSE COALESCE($7::bytea,artwork) END
+WHERE c.id=$8 AND ref IS NULL AND spent<=$5
+AND EXISTS (SELECT 1 FROM admin_events WHERE actor=$9 AND category='campaigns' AND decision='create' AND target=c.id::text)
+AND (c.start=$3 OR NOT EXISTS(SELECT 1 FROM receipts WHERE campaign=c.id))
+AND NOT EXISTS(SELECT 1 FROM receipts r JOIN entries e ON e.code=r.code WHERE r.campaign=c.id AND e.published>$4)
+RETURNING id)
+INSERT INTO admin_events(actor,category,target,decision) SELECT $9,'campaigns',id::text,'edit' FROM changed RETURNING target`,
+        title,
+        terms,
+        start,
+        end,
+        data.budget,
+        data.removeArt === true,
+        artwork,
+        data.id,
+        me.id,
+      );
+      return (
+        row ||
+        invalid(
+          "Only the creating admin can edit. Keep the original start after joins, cover all publication dates and budget for recorded spending.",
+        )
+      );
     }
     return one(
       `WITH created AS (INSERT INTO campaigns(ref,title,terms,start,"end",artwork,budget) VALUES($1,$2,$3,$4,$5,$6,$8) RETURNING id), logged AS (INSERT INTO admin_events(actor,category,target,decision) SELECT $7,'campaigns',id::text,'create' FROM created WHERE $1::text IS NULL) SELECT id FROM created`,

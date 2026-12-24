@@ -1,3 +1,8 @@
+import { ProfileClips } from "./Browse";
+import { lazy } from "react";
+const ProfileCampaigns = lazy(() =>
+  import("./Join").then((m) => ({ default: m.ProfileCampaigns })),
+);
 import { areaLabel } from "./Area";
 import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
@@ -6,6 +11,7 @@ import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
+  owned: number[];
   autoplay: boolean;
   motion: boolean;
   id: number;
@@ -26,6 +32,8 @@ export type User = {
   email: string;
   likes: string[];
   entries: {
+    id: number;
+    ref: string | null;
     campaign: number;
     title: string;
     restaurant: string;
@@ -94,7 +102,9 @@ export function Profile() {
 
 function SocialProfile({ user }: { user: User }) {
   const editor = useRef<HTMLDialogElement>(null);
-  const [tab, select] = useState("Videos"),
+  const [tab, select] = useState(
+      location.hash === "#campaigns" ? "Campaigns" : "Videos",
+    ),
     [color, paint] = useState(user.color);
   useEffect(() => {
     if (new URLSearchParams(location.search).has("edit")) {
@@ -134,14 +144,23 @@ function SocialProfile({ user }: { user: User }) {
               .join("")
               .toUpperCase()}
           </span>
-          <button
-            onClick={() => {
-              paint(user.color);
-              editor.current?.showModal();
-            }}
-          >
-            Edit profile
-          </button>
+          <div className="profile-actions">
+            <button
+              onClick={() => {
+                paint(user.color);
+                editor.current?.showModal();
+              }}
+            >
+              Edit profile
+            </button>
+            <a
+              href="/settings"
+              aria-label="Account settings"
+              title="Account settings"
+            >
+              <Icon name="Gear" />
+            </a>
+          </div>
         </div>
         <h1>{user.name}</h1>
         <div className="byline">
@@ -152,7 +171,11 @@ function SocialProfile({ user }: { user: User }) {
         <div className="counts">
           {[
             ["Videos", user.entries.length],
-            ["Campaigns", joins.length],
+            [
+              "Campaigns",
+              new Set([...joins.map((j) => j.campaign), ...(user.owned || [])])
+                .size,
+            ],
             ["Liked", user.likes.length],
           ].map(([name, total]) => (
             <button
@@ -166,65 +189,28 @@ function SocialProfile({ user }: { user: User }) {
           ))}
         </div>
       </article>
+
       {tab === "Videos" &&
         (user.entries.length ? (
-          user.entries.map((e) => (
-            <article key={e.url}>
-              <div className="eyebrow">
-                {e.restaurant} · {e.status}
-              </div>
-              <h3>{e.title}</h3>
-              <a href={e.url} target="_blank" rel="noreferrer">
-                Watch video ↗
-              </a>
-            </article>
-          ))
+          <ProfileClips key="posts" />
         ) : (
           <article>
             <h2>Your videos</h2>
-            <p>Join a campaign and submit your first video to see it here.</p>
+            <p>Your submitted videos will appear here.</p>
             <a href="/campaigns">Explore campaigns →</a>
           </article>
         ))}
-      {tab === "Liked" && (
-        <article>
-          <h2>Liked videos</h2>
-          <p>
-            Keep your favourite food finds here by tapping the heart on
-            Trending.
-          </p>
-          <a href={user.likes.length ? "/?liked=1" : "/"}>
-            {user.likes.length ? "Watch liked videos" : "Explore Trending"} →
-          </a>
-        </article>
-      )}
-      {tab === "Campaigns" &&
-        (joins.length ? (
-          joins.map((j) => (
-            <article key={j.campaign}>
-              <div className="eyebrow">
-                {user.entries.find((e) => e.campaign === j.campaign)?.status ||
-                  (j.decision === "Approved"
-                    ? "Joined"
-                    : "Receipt " + j.decision)}
-              </div>
-              <h3>{j.title}</h3>
-              {j.closes >=
-              new Date(Date.now() + 3600000).toISOString().slice(0, 10) ? (
-                <a href={"/campaigns/" + j.campaign}>Open campaign →</a>
-              ) : (
-                "Ended"
-              )}
-            </article>
-          ))
+      {tab === "Liked" &&
+        (user.likes.length ? (
+          <ProfileClips key="likes" liked />
         ) : (
           <article>
-            <a href="/campaigns">Find your first campaign →</a>
+            <h2>Liked videos</h2>
+            <p>Tap a heart on Trending to save a video here.</p>
+            <a href="/">Explore Trending →</a>
           </article>
         ))}
-      <a className="settings-link" href="/settings">
-        Account settings <Icon name="Arrow" />
-      </a>
+      {tab === "Campaigns" && <ProfileCampaigns />}
       <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
         <div className="modal-head">
           <h2>Edit profile</h2>

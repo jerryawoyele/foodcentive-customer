@@ -24,6 +24,7 @@ const titles = {
   events: "Activity",
 };
 type Row = {
+  created_by?: number;
   id: number | string;
   restaurant: string;
   contact: string;
@@ -403,6 +404,18 @@ export default function Admin() {
                     <summary>Reward terms</summary>
                     {r.terms}
                   </details>
+                  {r.created_by != null && r.created_by === data?.actor && (
+                    <Creator
+                      key={JSON.stringify(r)}
+                      social
+                      initial={{ ...r, id: Number(r.id) }}
+                      save={async (v) => {
+                        await api("social", v);
+                        await load();
+                        setNotice("Campaign updated.");
+                      }}
+                    />
+                  )}
                   <Spending
                     item={{ ...r, id: Number(r.id) }}
                     refresh={() => load()}

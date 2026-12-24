@@ -35,8 +35,9 @@ export default function Settings({ user }: { user: User }) {
             await api("preferences", {
               area,
               autoplay: !!v.autoplay,
-              motion: !!v.motion,
+              motion: false,
             });
+            sessionStorage.setItem("fc-area", area);
             location.replace("/settings?saved=1");
           }}
         >
@@ -60,15 +61,7 @@ export default function Settings({ user }: { user: User }) {
               defaultChecked={user.autoplay}
             />
           </label>
-          <label className="pref">
-            <span>
-              Reduce motion
-              <small>
-                Switch videos without smooth scrolling and limit animations.
-              </small>
-            </span>
-            <input type="checkbox" name="motion" defaultChecked={user.motion} />
-          </label>
+
           <button>Save preferences</button>
         </Form>
         {new URLSearchParams(location.search).has("saved") && (

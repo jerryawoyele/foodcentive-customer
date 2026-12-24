@@ -10,7 +10,15 @@ import {
 import { Customer, Heart } from "./Customer";
 import { api, Icon } from "./ui";
 type Store = { ref: string; restaurant: string; area: string };
-type Story = Store & { id: number; title: string; url: string; score: number };
+type Story = Store & {
+  campaign?: number;
+  status?: string;
+  has_artwork?: boolean;
+  id: number;
+  title: string;
+  url: string;
+  score: number;
+};
 type Catalog = { restaurants: Store[]; stories: Story[] };
 const images = import.meta.glob<string>("../dish*.jpg", {
   eager: true,
@@ -84,13 +92,19 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
   return (
     <section className="reel" aria-label={s.title} aria-hidden={!active}>
       {s.url ? (
-        <div className="external">
-          <div className="eyebrow">Campaign video · {s.area}</div>
-          <h2>{s.title}</h2>
-          <a className="pill" href={s.url} target="_blank" rel="noreferrer">
-            Watch on {new URL(s.url).hostname.replace("www.", "")} ↗
-          </a>
-        </div>
+        active ? (
+          <div className="social-player">
+            <iframe
+              src={embed(s.url)}
+              title={s.title}
+              allowFullScreen
+              loading="lazy"
+            />
+            <a href={s.url} target="_blank" rel="noreferrer">
+              Open original ↗
+            </a>
+          </div>
+        ) : null
       ) : (
         <>
           <img className="ambient" src={photo(s)} alt="" loading="lazy" />
@@ -155,7 +169,11 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
                     "Fresh greens and a generous scoop of avocado.",
                   ][s.id]}
             </p>
-            <a href={storeLink(s)}>View restaurant ↗</a>
+            {s.ref && s.ref !== "social" ? (
+              <a href={storeLink(s)}>View restaurant ↗</a>
+            ) : (
+              <a href={"/campaigns/" + s.campaign}>View campaign ↗</a>
+            )}
           </div>
         )}
         <button
@@ -176,34 +194,46 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
     </section>
   );
 }
-function Feed({ items }: { items: Story[] }) {
+function Feed({ items, initial }: { items: Story[]; initial?: number }) {
   const reels = useRef<HTMLDivElement>(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initial ?? 0);
   const current = useRef(0);
+
+  const frame = useRef(0);
   function jump(i: number, instant = false) {
     const el = reels.current;
-    if (el)
-      el.scrollTo({
-        top: Math.min(items.length - 1, Math.max(0, i)) * el.clientHeight,
-        behavior:
-          instant ||
-          document.documentElement.classList.contains("less-motion") ||
-          matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
-      });
+    if (!el) return;
+    cancelAnimationFrame(frame.current);
+    const top = Math.min(items.length - 1, Math.max(0, i)) * el.clientHeight;
+    const from = el.scrollTop,
+      start = performance.now();
+    el.style.scrollSnapType = "none";
+    function step(now: number) {
+      if (!el) return;
+      const t =
+        instant || matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? 1
+          : Math.min(1, Math.max(0, (now - start) / 155));
+      el.scrollTop = from + (top - from) * (1 - (1 - t) ** 3);
+      if (t < 1) frame.current = requestAnimationFrame(step);
+      else {
+        frame.current = 0;
+        el.style.removeProperty("scroll-snap-type");
+      }
+    }
+    step(start);
   }
   useLayoutEffect(() => {
     const target =
       history.state?.story ?? new URLSearchParams(location.search).get("story");
-    const start = items.findIndex((s) => key(s) === target);
+    const start = initial ?? items.findIndex((s) => key(s) === target);
     if (start > 0) {
       current.current = start;
       jump(start, true);
       setIndex(start);
     }
     function arrows(e: KeyboardEvent) {
-      if (document.querySelector("dialog[open]")) return;
+      if (document.querySelector("dialog[open]:not(.watch-dialog)")) return;
       if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
         e.preventDefault();
         const el = reels.current!;
@@ -234,7 +264,7 @@ function Feed({ items }: { items: Story[] }) {
         return;
       e.preventDefault();
       const now = performance.now();
-      if (now - last > 160) {
+      if (now - last > 115) {
         distance = 0;
         consumed = false;
       }
@@ -274,6 +304,8 @@ function Feed({ items }: { items: Story[] }) {
           drag = undefined;
           return;
         }
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
         drag.moving = true;
         el!.style.scrollSnapType = "none";
       }
@@ -300,7 +332,8 @@ function Feed({ items }: { items: Story[] }) {
       settleTimer = window.setTimeout(restore, 650);
     }
     function restore() {
-      if (!drag?.moving) el!.style.removeProperty("scroll-snap-type");
+      if (!drag?.moving && !frame.current)
+        el!.style.removeProperty("scroll-snap-type");
     }
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("touchstart", begin, { passive: true });
@@ -313,6 +346,7 @@ function Feed({ items }: { items: Story[] }) {
     window.addEventListener("keydown", arrows);
     return () => {
       resize.disconnect();
+      cancelAnimationFrame(frame.current);
       window.clearTimeout(settleTimer);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("touchstart", begin);
@@ -348,9 +382,13 @@ function Feed({ items }: { items: Story[] }) {
           setIndex(current.current);
         }}
       >
-        {items.map((s, i) => (
-          <Reel story={s} key={key(s)} active={index === i} />
-        ))}
+        {items.map((s, i) =>
+          Math.abs(index - i) <= 1 ? (
+            <Reel story={s} key={key(s)} active={index === i} />
+          ) : (
+            <div key={key(s)} className="reel" aria-hidden="true" />
+          ),
+        )}
       </div>
       <div className="rocker" role="group" aria-label="Video navigation">
         <button
@@ -374,6 +412,148 @@ function Feed({ items }: { items: Story[] }) {
     </div>
   );
 }
+function embed(link: string) {
+  const u = new URL(link);
+  const id = u.pathname.split("/").filter(Boolean).pop();
+  if (u.hostname === "youtu.be")
+    return "https://www.youtube-nocookie.com/embed/" + id;
+  if (u.hostname === "www.instagram.com")
+    return "https://www.instagram.com/reel/" + id + "/embed/";
+  if (u.hostname === "www.tiktok.com")
+    return "https://www.tiktok.com/player/v1/" + id;
+}
+export function VideoGrid({
+  items,
+  profile = false,
+}: {
+  items: Story[];
+  profile?: boolean;
+}) {
+  const [limit, more] = useState(12);
+  const [selected, pick] = useState<number | null>(null);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const viewer = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const next = sentinel.current;
+    if (!next || limit >= items.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          observer.disconnect();
+          more((n) => n + 12);
+        }
+      },
+      { rootMargin: "300px" },
+    );
+    observer.observe(next);
+    return () => observer.disconnect();
+  }, [limit, items.length]);
+
+  return (
+    <>
+      <div className={"clip-grid" + (profile ? " compact" : "")}>
+        {items.slice(0, limit).map((s, i) => {
+          const cover = !s.url
+            ? poster(s.id)
+            : s.has_artwork
+              ? "/api/artwork?id=" + s.campaign
+              : s.url.startsWith("https://youtu.be/")
+                ? "https://i.ytimg.com/vi/" +
+                  s.url.split("/").pop() +
+                  "/hqdefault.jpg"
+                : null;
+          return (
+            <button
+              key={key(s)}
+              className="clip-card"
+              onClick={() => {
+                viewer.current?.showModal();
+                pick(i);
+              }}
+            >
+              <span className="clip-frame">
+                {cover ? (
+                  <img
+                    loading={i < 3 ? "eager" : "lazy"}
+                    decoding="async"
+                    src={cover}
+                    alt=""
+                  />
+                ) : (
+                  <span className="clip-label">{s.restaurant}</span>
+                )}
+                <svg
+                  className="clip-badge"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <rect
+                    width="22"
+                    height="22"
+                    x="1"
+                    y="1"
+                    rx="6"
+                    fill="white"
+                  />
+                  <path fill="#25172d" d="M9 6.5v11L18 12z" />
+                </svg>
+              </span>
+              <strong>{s.title}</strong>
+              <small>{s.status || s.restaurant}</small>
+            </button>
+          );
+        })}
+      </div>
+      <div ref={sentinel} />
+      <dialog
+        ref={viewer}
+        className="watch-dialog"
+        aria-label="Video viewer"
+        onClose={() => pick(null)}
+      >
+        <button
+          className="exit-player"
+          aria-label="Close video"
+          onClick={() => viewer.current?.close()}
+        >
+          ×
+        </button>
+        {selected !== null && (
+          <div className="trending">
+            <Feed items={items} initial={selected} />
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+export function ProfileClips({ liked = false }: { liked?: boolean }) {
+  const { user } = useContext(Customer);
+  const [list, set] = useState<Story[]>();
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    if (liked)
+      api<Catalog>("browse")
+        .then((c) => set([...c.stories, ...samples]))
+        .catch(() => fail(true));
+  }, [liked]);
+  if (!user) return null;
+  if (liked && error) return <p role="alert">Unable to load liked videos.</p>;
+  if (liked && !list) return <Loader />;
+  const items = liked
+    ? list!.filter((s) => user.likes.includes(key(s)))
+    : user.entries.map((e) => ({
+        ...e,
+        ref: e.ref || "social",
+        area: "",
+        score: 0,
+      }));
+  return items.length ? (
+    <VideoGrid items={items} profile />
+  ) : (
+    <p>No videos available yet.</p>
+  );
+}
 export default function Browse({ discover }: { discover: boolean }) {
   const query = new URLSearchParams(location.search);
   const { user } = useContext(Customer);
@@ -394,7 +574,20 @@ export default function Browse({ discover }: { discover: boolean }) {
       </p>
     );
   if (!catalog || (query.has("liked") && user === undefined)) return <Loader />;
-  const stories = [...catalog.stories, ...samples];
+  const stories = [
+    ...catalog.stories.filter((s) => !discover || s.ref),
+    ...samples,
+  ];
+  if (!discover && !query.has("story"))
+    return (
+      <VideoGrid
+        items={
+          query.has("liked")
+            ? stories.filter((s) => user?.likes.includes(key(s)))
+            : stories
+        }
+      />
+    );
   if (!discover)
     return (
       <Feed

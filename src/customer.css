@@ -376,12 +376,12 @@ select {
 .reel[aria-hidden="true"] a {
   visibility: hidden;
 }
-body:has(.trending) #root {
+body:has(main.trending) #root {
   height: 100dvh;
   display: flex;
   flex-direction: column;
 }
-body:has(.trending) header {
+body:has(main.trending) header {
   flex: none;
 }
 .trending {
@@ -478,10 +478,10 @@ body:has(.trending) header {
   }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  body:has(.trending) header {
+  body:has(main.trending) header {
     min-height: 44px;
   }
-  body:has(.trending) header .brand {
+  body:has(main.trending) header .brand {
     font-size: 21px;
   }
   .reelbar {

@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import { Form, api } from "./ui";
 
 async function prepareArtwork(file: File) {
@@ -28,10 +28,14 @@ async function prepareArtwork(file: File) {
 export function Creator({
   save,
   social = false,
+  initial,
 }: {
   save: (v: object) => Promise<void>;
   social?: boolean;
+  initial?: import("./ui").Campaign;
 }) {
+  const heading = useId();
+  const [removeArt, remove] = useState(false);
   const picker = useRef<HTMLInputElement>(null),
     version = useRef(0);
   const [art, setArt] = useState(""),
@@ -55,11 +59,11 @@ export function Creator({
         aria-haspopup="dialog"
         onClick={() => modal.current?.showModal()}
       >
-        Create Campaign
+        {initial ? "Edit campaign" : "Create Campaign"}
       </button>
       <dialog
         ref={modal}
-        aria-labelledby="campaign-heading"
+        aria-labelledby={heading}
         className="campaign-modal"
         onCancel={(e) => {
           if (saving) e.preventDefault();
@@ -70,7 +74,9 @@ export function Creator({
             <div className="eyebrow">
               {social ? "FoodCentive · Social" : "Restaurant"}
             </div>
-            <h2 id="campaign-heading">Create Campaign</h2>
+            <h2 id={heading}>
+              {initial ? "Edit campaign" : "Create Campaign"}
+            </h2>
           </div>
           <button
             type="button"
@@ -91,6 +97,8 @@ export function Creator({
                 ...v,
                 budget: Number(v.budget),
                 artwork: art || undefined,
+                id: initial?.id,
+                removeArt: removeArt && !art,
               });
               clearArt();
               modal.current?.close();
@@ -101,11 +109,18 @@ export function Creator({
         >
           <label>
             Campaign name
-            <input ref={title} name="title" maxLength={80} required />
+            <input
+              defaultValue={initial?.title}
+              ref={title}
+              name="title"
+              maxLength={80}
+              required
+            />
           </label>
           <label>
             Brief and reward terms
             <textarea
+              defaultValue={initial?.terms}
               ref={terms}
               rows={5}
               name="terms"
@@ -139,6 +154,7 @@ export function Creator({
             Total campaign budget (₦)
             <input
               type="number"
+              defaultValue={initial?.budget}
               name="budget"
               inputMode="numeric"
               min="1"
@@ -152,7 +168,9 @@ export function Creator({
           {social && (
             <div className="artwork">
               <label>
-                Campaign artwork (optional)
+                {initial
+                  ? "Replace artwork (optional)"
+                  : "Campaign artwork (optional)"}
                 <input
                   type="file"
                   ref={picker}
@@ -179,6 +197,17 @@ export function Creator({
                 JPEG, PNG or WebP · Up to 15 MB. Published artwork is public and
                 downloadable.
               </small>
+              {initial?.has_artwork && !art && (
+                <button
+                  type="button"
+                  className="sample-brief"
+                  onClick={() => remove(!removeArt)}
+                >
+                  {removeArt
+                    ? "Keep existing artwork"
+                    : "Remove existing artwork"}
+                </button>
+              )}
               {processing && <p role="status">Preparing artwork…</p>}
               {issue && <p role="alert">{issue}</p>}
               {art && <img alt="Artwork preview" src={art} />}
@@ -196,14 +225,26 @@ export function Creator({
           <div className="pair">
             <label>
               Starts
-              <input type="date" name="start" required />
+              <input
+                type="date"
+                defaultValue={initial?.start}
+                name="start"
+                required
+              />
             </label>
             <label>
               Ends
-              <input type="date" name="end" required />
+              <input
+                type="date"
+                defaultValue={initial?.end}
+                name="end"
+                required
+              />
             </label>
           </div>
-          <button disabled={processing || !!issue}>Publish campaign</button>
+          <button disabled={processing || !!issue}>
+            {initial ? "Save changes" : "Publish campaign"}
+          </button>
         </Form>
       </dialog>
     </>

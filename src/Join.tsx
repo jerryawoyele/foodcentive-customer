@@ -39,10 +39,13 @@ export default function Join({ id }: { id?: string }) {
   const [list, set] = useState<Listing[]>(),
     [error, fail] = useState("");
   useEffect(() => {
-    api<{ campaigns: Listing[] }>("discover")
+    api<{ campaigns: Listing[] }>(
+      "discover",
+      user?.admin ? { fresh: true } : {},
+    )
       .then((r) => set(r.campaigns))
       .catch((e) => fail(String(e)));
-  }, []);
+  }, [user?.admin]);
   if (error) return <p role="alert">{error}</p>;
   if (!list || user === undefined) return <Loader />;
 
@@ -191,6 +194,50 @@ export default function Join({ id }: { id?: string }) {
     </div>
   );
 }
+
+export function ProfileCampaigns() {
+  const { user } = useContext(Customer);
+  const [list, set] = useState<Listing[]>(),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    api<{ campaigns: Listing[] }>("discover", { fresh: true })
+      .then((r) => set(r.campaigns))
+      .catch(() => fail(true));
+  }, []);
+  if (error) return <p role="alert">Could not load campaigns.</p>;
+  if (!list || !user) return <Loader />;
+  const joined = new Set([
+    ...user.joins.map((j) => j.campaign),
+    ...(user.owned || []),
+  ]);
+  const active = list.filter((c) => joined.has(c.id));
+  const archived = user.joins.filter(
+    (j, i, a) =>
+      !active.some((c) => c.id === j.campaign) &&
+      i === a.findIndex((v) => v.campaign === j.campaign),
+  );
+  return (
+    <div className="profile-briefs">
+      {!active.length && !archived.length && (
+        <article>
+          <h2>Open campaigns</h2>
+          <p>Join a campaign to track your progress here.</p>
+        </article>
+      )}
+      {(joined.size ? active : list).map((c) => (
+        <CampaignPage key={c.id} campaign={c} back="" />
+      ))}
+      {archived.map((j) => (
+        <article key={j.campaign}>
+          <div className="eyebrow">Inactive · {j.closes}</div>
+          <h3>{j.title}</h3>
+          {user.entries.find((e) => e.campaign === j.campaign)?.status ||
+            j.decision}
+        </article>
+      ))}
+    </div>
+  );
+}
 function CampaignPage({
   campaign: c,
   back,
@@ -212,17 +259,31 @@ function CampaignPage({
     history.replaceState(
       null,
       "",
-      location.pathname + location.search + "#participate",
+      back
+        ? location.pathname + location.search + "#participate"
+        : "/profile#campaigns",
     );
     location.reload();
   }
   return (
     <div className="campaign-page">
       <div className="campaign-nav">
-        <a className="back-link" href={back}>
-          <Icon name="Back" />
-          All campaigns
-        </a>
+        {back && (
+          <a className="back-link" href={back}>
+            <Icon name="Back" />
+            All campaigns
+          </a>
+        )}
+        {user?.admin && user.owned?.includes(c.id) && (
+          <Creator
+            social
+            initial={c}
+            save={async (v) => {
+              await api("social", v);
+              location.reload();
+            }}
+          />
+        )}
         <button
           className="dismiss"
           onClick={async () => {
@@ -273,7 +334,10 @@ function CampaignPage({
             </p>
           )}
         </article>
-        <article className="brief-card" id="participate">
+        <article
+          className="brief-card"
+          id={back ? "participate" : "participate-" + c.id}
+        >
           <h2>
             {entry
               ? "Your submission"

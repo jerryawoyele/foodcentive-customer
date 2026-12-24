@@ -505,7 +505,7 @@ body.keyboard
 body:not(.keyboard) :is(button, a, summary, [tabindex]):focus {
   outline: none;
 }
-body:has(.trending) {
+body:has(main.trending) {
   overflow: hidden;
 }
 .trending .stage,
