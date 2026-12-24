@@ -222,10 +222,10 @@ header .area-pill:hover {
 
 @media (min-width: 761px) {
   header .area-pill {
-    margin-left: auto;
+    margin-left: 0;
   }
   header nav {
-    margin-left: 0;
+    margin-left: auto;
     flex: none;
   }
 }
