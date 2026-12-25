@@ -659,3 +659,24 @@ header::before {
     gap: 10px;
   }
 }
+
+.clip-placeholder {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+.clip-placeholder span {
+  background: #ebe7e3;
+  border-radius: 9px;
+}
+.clip-placeholder span:nth-child(2) {
+  height: 1em;
+  width: 87%;
+}
+.clip-placeholder span:last-child {
+  height: 0.8em;
+  width: 60%;
+}
+.clip-frame:has(img) {
+  background: #ebe7e3;
+}

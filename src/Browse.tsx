@@ -420,6 +420,25 @@ function embed(link: string) {
   if (u.hostname === "www.tiktok.com")
     return "https://www.tiktok.com/player/v1/" + id;
 }
+
+function coverFor(s: Story) {
+  return !s.url
+    ? poster(s.id)
+    : s.has_artwork
+      ? "/api/artwork?id=" + s.campaign
+      : s.url.startsWith("https://youtu.be/")
+        ? "https://i.ytimg.com/vi/" + s.url.split("/").pop() + "/hqdefault.jpg"
+        : null;
+}
+function ClipPlaceholder() {
+  return (
+    <div className="clip-placeholder" aria-hidden="true">
+      <span className="clip-frame" />
+      <span />
+      <span />
+    </div>
+  );
+}
 export function VideoGrid({
   items,
   profile = false,
@@ -459,9 +478,40 @@ export function VideoGrid({
       document.removeEventListener("visibilitychange", update);
     };
   }, []);
+
   const count = Math.min(limit, items.length);
+  const [released, release] = useState(2);
+  const ready = profile ? count : Math.min(released, count);
+  const [finished, finish] = useState<Set<string>>(() => new Set());
+  const settled = items
+    .slice(Math.max(0, ready - 2), ready)
+    .every((s) => !coverFor(s) || finished.has(key(s)));
+  // Only request the next pair near the viewport. Don't stall on a slow image.
   useEffect(() => {
-    setPreview(null);
+    if (ready >= count) return;
+    const next = grid.current?.querySelector(".clip-placeholder");
+    if (!next) return;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer);
+        if (entry.isIntersecting)
+          timer = window.setTimeout(
+            () => release(ready + 2),
+            settled ? 80 : 1800,
+          );
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(next);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [ready, count, settled]);
+
+  useEffect(() => {
+    if (!enabled) setPreview(null);
     if (!enabled || !automatic) return;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -481,7 +531,7 @@ export function VideoGrid({
       ?.querySelectorAll(".clip-frame")
       .forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [enabled, automatic, count]);
+  }, [enabled, automatic, ready]);
   useEffect(() => {
     if (enabled && automatic)
       setPreview((i) =>
@@ -521,15 +571,8 @@ export function VideoGrid({
     <>
       <div ref={grid} className={"clip-grid" + (profile ? " compact" : "")}>
         {items.slice(0, limit).map((s, i) => {
-          const cover = !s.url
-            ? poster(s.id)
-            : s.has_artwork
-              ? "/api/artwork?id=" + s.campaign
-              : s.url.startsWith("https://youtu.be/")
-                ? "https://i.ytimg.com/vi/" +
-                  s.url.split("/").pop() +
-                  "/hqdefault.jpg"
-                : null;
+          const cover = coverFor(s);
+          if (i >= ready) return <ClipPlaceholder key={key(s)} />;
           return (
             <button
               key={key(s)}
@@ -549,7 +592,13 @@ export function VideoGrid({
               <span className="clip-frame" data-index={i}>
                 {cover ? (
                   <img
-                    loading={i < 3 ? "eager" : "lazy"}
+                    loading={i < 2 ? "eager" : "lazy"}
+                    fetchPriority={i < 2 ? "high" : "low"}
+                    onLoad={() => finish((old) => new Set(old).add(key(s)))}
+                    onError={(e) => {
+                      e.currentTarget.hidden = true;
+                      finish((old) => new Set(old).add(key(s)));
+                    }}
                     decoding="async"
                     src={cover}
                     alt=""
@@ -677,7 +726,16 @@ export default function Browse({ discover }: { discover: boolean }) {
         Unable to load restaurants. <a href={location.href}>Retry</a>
       </p>
     );
-  if (!catalog || (query.has("liked") && user === undefined)) return <Loader />;
+  if (!catalog || (query.has("liked") && user === undefined))
+    return discover || query.has("story") ? (
+      <Loader />
+    ) : (
+      <div className="clip-grid" role="status" aria-label="Loading videos">
+        {Array.from({ length: 6 }, (_, i) => (
+          <ClipPlaceholder key={i} />
+        ))}
+      </div>
+    );
   const stories = [
     ...catalog.stories.filter((s) => !discover || s.ref),
     ...samples,
