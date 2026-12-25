@@ -486,7 +486,14 @@ dialog.watch-dialog {
   padding: 0;
   background: #17131acc;
   color: white;
-  font-size: 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  margin: 0;
+}
+.watch-dialog .exit-player svg {
+  width: 24px;
+  height: 24px;
   margin: 0;
 }
 .watch-dialog .social-player,

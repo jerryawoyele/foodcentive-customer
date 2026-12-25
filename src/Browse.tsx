@@ -669,7 +669,7 @@ export function VideoGrid({
           aria-label="Close video"
           onClick={() => viewer.current?.close()}
         >
-          ×
+          <Icon name="Close" />
         </button>
         {selected !== null && (
           <div className="trending">

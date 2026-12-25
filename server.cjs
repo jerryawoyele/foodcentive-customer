@@ -47,7 +47,7 @@ function business(me) {
   const domain = me.email.split("@")[1] || "";
   return (
     /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) &&
-    !/(^|\.)(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|mail|fastmail|hey|zoho|yandex|tutanota|tuta|pm|qq|inbox|protonmail|rocketmail)\./i.test(
+    !/(^|\.)(students?|gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|mail|fastmail|hey|zoho|yandex|tutanota|tuta|pm|qq|inbox|protonmail|rocketmail)\./i.test(
       domain,
     )
   );

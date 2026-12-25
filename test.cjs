@@ -380,6 +380,11 @@ server.listen(0, "127.0.0.1", async () => {
       (await fetch(url + "api/discover")).headers.get("cache-control"),
       "no-store",
     );
+    for (const email of ["a@student.uni.edu.ng", "b@students.uni.edu.ng"]) {
+      await google(email);
+      assert.equal((await call("profile")).user.business, false);
+      await call("stores", {}, "", 400);
+    }
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();
