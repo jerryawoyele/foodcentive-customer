@@ -6,7 +6,7 @@ const ProfileCampaigns = lazy(() =>
 import { areaLabel } from "./Area";
 import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
-import { Loader, TabSkeleton } from "./ui";
+import { Loader, TabSkeleton, PageSkeleton } from "./ui";
 import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
@@ -81,7 +81,12 @@ function ManageRestaurant() {
 }
 export function Profile() {
   const { user } = useContext(Customer);
-  if (user === undefined) return <Loader />;
+  if (user === undefined)
+    return location.pathname === "/settings" ? (
+      <PageSkeleton kind="settings" />
+    ) : (
+      <Loader />
+    );
   if (user && location.pathname === "/settings")
     return <Settings user={user} />;
   if (user) return <SocialProfile user={user} />;
@@ -104,7 +109,11 @@ export function Profile() {
 function SocialProfile({ user }: { user: User }) {
   const editor = useRef<HTMLDialogElement>(null);
   const [tab, select] = useState(
-      location.hash === "#campaigns" ? "Campaigns" : "Videos",
+      location.hash === "#campaigns"
+        ? "Campaigns"
+        : new URLSearchParams(location.search).has("liked")
+          ? "Liked"
+          : "Videos",
     ),
     [color, paint] = useState(user.color);
   useEffect(() => {

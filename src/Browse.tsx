@@ -1,5 +1,5 @@
 import Choice from "./Choice";
-import { Loader, TabSkeleton } from "./ui";
+import { Loader, TabSkeleton, PageSkeleton } from "./ui";
 import {
   useLayoutEffect,
   useContext,
@@ -170,7 +170,23 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
                   ][s.id]}
             </p>
             {s.ref && s.ref !== "social" ? (
-              <a href={storeLink(s)}>View restaurant ↗</a>
+              <a
+                href={
+                  storeLink(s) +
+                  "&video=" +
+                  encodeURIComponent(key(s)) +
+                  "&source=" +
+                  (location.pathname === "/profile"
+                    ? s.status
+                      ? "posts"
+                      : "liked"
+                    : location.pathname === "/discover"
+                      ? "discover"
+                      : "trending")
+                }
+              >
+                View restaurant ↗
+              </a>
             ) : (
               <a href={"/campaigns/" + s.campaign}>View campaign ↗</a>
             )}
@@ -439,6 +455,84 @@ function ClipPlaceholder() {
     </div>
   );
 }
+
+function useViewer(items: Story[]) {
+  const viewer = useRef<HTMLDialogElement>(null);
+  const [selected, pick] = useState<number | null>(null);
+  function open(i: number) {
+    viewer.current?.showModal();
+    pick(i);
+  }
+  useEffect(() => {
+    const target =
+      history.state?.story ?? new URLSearchParams(location.search).get("watch");
+    if (!target) return;
+    const index = items.findIndex((s) => key(s) === target);
+    if (index < 0) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("watch");
+    history.replaceState({ ...history.state, story: null }, "", url);
+    open(index);
+  }, [items]);
+  return {
+    open,
+    selected,
+    dialog: (
+      <dialog
+        ref={viewer}
+        className="watch-dialog"
+        aria-label="Video viewer"
+        onClose={() => pick(null)}
+      >
+        <button
+          className="exit-player"
+          aria-label="Close video"
+          onClick={() => viewer.current?.close()}
+        >
+          <Icon name="Close" />
+        </button>
+        {selected !== null && (
+          <div className="trending">
+            <Feed items={items} initial={selected} />
+          </div>
+        )}
+      </dialog>
+    ),
+  };
+}
+function Foods({ items }: { items: Story[] }) {
+  const { open, dialog } = useViewer(items);
+  return (
+    <>
+      <div className="foods">
+        {items.map((s, i) => (
+          <article key={key(s)}>
+            <a
+              href={"/?watch=" + key(s)}
+              onClick={(e) => {
+                if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  open(i);
+                }
+              }}
+            >
+              {s.url ? (
+                <div className="poster">Campaign video ↗</div>
+              ) : (
+                <img src={photo(s)} loading="lazy" alt="" />
+              )}
+              <h3>{s.title}</h3>
+            </a>
+            <Heart story={key(s)} />
+            <a href={storeLink(s)}>{s.restaurant}</a>
+            {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
+          </article>
+        ))}
+      </div>
+      {dialog}
+    </>
+  );
+}
 export function VideoGrid({
   items,
   profile = false,
@@ -447,7 +541,7 @@ export function VideoGrid({
   profile?: boolean;
 }) {
   const [limit, more] = useState(12);
-  const [selected, pick] = useState<number | null>(null);
+  const { selected, open, dialog } = useViewer(items);
 
   const { user } = useContext(Customer);
   const grid = useRef<HTMLDivElement>(null);
@@ -550,7 +644,7 @@ export function VideoGrid({
     return () => clearTimeout(timeout);
   }, [enabled, automatic, preview, visible]);
   const sentinel = useRef<HTMLDivElement>(null);
-  const viewer = useRef<HTMLDialogElement>(null);
+
   useEffect(() => {
     const next = sentinel.current;
     if (!next || limit >= items.length) return;
@@ -585,8 +679,7 @@ export function VideoGrid({
                 if (!automatic) setPreview(null);
               }}
               onClick={() => {
-                viewer.current?.showModal();
-                pick(i);
+                open(i);
               }}
             >
               <span className="clip-frame" data-index={i}>
@@ -658,25 +751,7 @@ export function VideoGrid({
         })}
       </div>
       <div ref={sentinel} />
-      <dialog
-        ref={viewer}
-        className="watch-dialog"
-        aria-label="Video viewer"
-        onClose={() => pick(null)}
-      >
-        <button
-          className="exit-player"
-          aria-label="Close video"
-          onClick={() => viewer.current?.close()}
-        >
-          <Icon name="Close" />
-        </button>
-        {selected !== null && (
-          <div className="trending">
-            <Feed items={items} initial={selected} />
-          </div>
-        )}
-      </dialog>
+      {dialog}
     </>
   );
 }
@@ -727,7 +802,9 @@ export default function Browse({ discover }: { discover: boolean }) {
       </p>
     );
   if (!catalog || (query.has("liked") && user === undefined))
-    return discover || query.has("story") ? (
+    return discover ? (
+      <PageSkeleton kind="discover" />
+    ) : query.has("story") ? (
       <Loader />
     ) : (
       <div className="clip-grid" role="status" aria-label="Loading videos">
@@ -762,6 +839,22 @@ export default function Browse({ discover }: { discover: boolean }) {
     );
   const stores = [...catalog.restaurants, ...samples];
   const store = stores.find((s) => s.ref === query.get("restaurant"));
+  const video = query.get("video");
+  const source = query.get("source");
+  const origin =
+    source === "posts"
+      ? "/profile"
+      : source === "liked"
+        ? "/profile?liked"
+        : source === "discover"
+          ? "/discover"
+          : "/";
+  const back = video
+    ? origin +
+      (origin.includes("?") ? "&" : "?") +
+      "watch=" +
+      encodeURIComponent(video)
+    : "/discover";
   const match = (s: Store) =>
     [
       s.restaurant,
@@ -787,8 +880,8 @@ export default function Browse({ discover }: { discover: boolean }) {
       {store ? (
         <section className="venue-card">
           <div>
-            <a className="back-link" href="/discover">
-              <Icon name="Back" /> All restaurants
+            <a className="back-link" href={back}>
+              <Icon name="Back" /> {video ? "Back to video" : "All restaurants"}
             </a>
             <h1>{store.restaurant}</h1>
             <p>
@@ -798,7 +891,7 @@ export default function Browse({ discover }: { discover: boolean }) {
                 <small>Sample restaurant</small>
               )}
             </p>
-            <a className="jump-link" href="/campaigns">
+            <a className="jump-link" href={"/campaigns" + location.search}>
               Browse campaigns <Icon name="Arrow" />
             </a>
           </div>
@@ -896,23 +989,7 @@ export default function Browse({ discover }: { discover: boolean }) {
           ]}
         />
       </div>
-      <div className="foods">
-        {meals.map((s) => (
-          <article key={key(s)}>
-            <a href={"/?story=" + key(s)}>
-              {s.url ? (
-                <div className="poster">Campaign video ↗</div>
-              ) : (
-                <img src={photo(s)} loading="lazy" alt="" />
-              )}
-              <h3>{s.title}</h3>
-            </a>
-            <Heart story={key(s)} />
-            <a href={storeLink(s)}>{s.restaurant}</a>
-            {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
-          </article>
-        ))}
-      </div>
+      <Foods items={meals} />
       {!meals.length && <p>No videos available yet.</p>}
     </div>
   );

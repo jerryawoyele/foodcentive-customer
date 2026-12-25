@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import Area from "./Area";
-import { Loader } from "./ui";
+import { Loader, PageSkeleton } from "./ui";
 import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, Icon } from "./ui";
@@ -254,7 +254,16 @@ function App() {
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-        <Suspense key={page} fallback={<Loader />}>
+        <Suspense
+          key={page}
+          fallback={
+            route === "/campaigns" ? (
+              <PageSkeleton kind={detail ? "detail" : "campaigns"} />
+            ) : (
+              <Loader />
+            )
+          }
+        >
           {route === "/admin" ? (
             <Admin />
           ) : route === "/restaurant" ? (

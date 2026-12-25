@@ -2,7 +2,7 @@ import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
 import { Customer } from "./Customer";
-import { api, Icon, Form, Loader, TabSkeleton, type Listing } from "./ui";
+import { api, Icon, Form, PageSkeleton, TabSkeleton, type Listing } from "./ui";
 async function compress(file: File) {
   if (!file?.size || file.size > 15000000)
     throw Error("Select a receipt photo under 15 MB.");
@@ -47,11 +47,39 @@ export default function Join({ id }: { id?: string }) {
       .catch((e) => fail(String(e)));
   }, [user?.admin]);
   if (error) return <p role="alert">{error}</p>;
-  if (!list || user === undefined) return <Loader />;
+  if (!list || user === undefined)
+    return <PageSkeleton kind={id ? "detail" : "campaigns"} />;
 
+  const query = new URLSearchParams(location.search);
+  const ref = query.get("restaurant");
+  const fromProfile = query.get("from") === "profile";
+  const suffix = ref
+    ? location.search
+    : filter === "All"
+      ? ""
+      : "?filter=" + filter;
+  const scoped = ref ? list.filter((c) => c.ref === ref) : list;
   if (id) {
-    const c = list.find((item) => String(item.id) === id);
-    const back = "/campaigns" + (filter === "All" ? "" : "?filter=" + filter);
+    const c = scoped.find((item) => String(item.id) === id);
+    const back = fromProfile ? "/profile#campaigns" : "/campaigns" + suffix;
+    const previous = user?.joins.find((j) => String(j.campaign) === id);
+    if (!c && previous && fromProfile)
+      return (
+        <div className="column">
+          <a className="back-link" href={back}>
+            <Icon name="Back" />
+            Profile campaigns
+          </a>
+          <article>
+            <div className="eyebrow">Inactive · {previous.closes}</div>
+            <h1>{previous.title}</h1>
+            <p>
+              {user?.entries.find((e) => e.campaign === previous.campaign)
+                ?.status || previous.decision}
+            </p>
+          </article>
+        </div>
+      );
     return c ? (
       <CampaignPage campaign={c} back={back} />
     ) : (
@@ -59,14 +87,15 @@ export default function Join({ id }: { id?: string }) {
         <article>
           <h1>Campaign unavailable</h1>
           <p>This campaign may have ended or been paused.</p>
-          <a href="/campaigns">Browse open campaigns →</a>
+          <a href={back}>Back to campaigns</a>
         </article>
       </div>
     );
   }
-  const visible = list
+  const visible = scoped
     .filter(
       (c) =>
+        !!ref ||
         filter === "All" ||
         (filter === "Joined"
           ? user?.joins.some((j) => j.campaign === c.id)
@@ -77,6 +106,12 @@ export default function Join({ id }: { id?: string }) {
     .sort((a, b) => a.end.localeCompare(b.end));
   return (
     <div className="campaign-board">
+      {ref && (
+        <a className="back-link" href={"/discover" + location.search}>
+          <Icon name="Back" />
+          Back to restaurant
+        </a>
+      )}
       <section className="banner campaign-hero">
         <div>
           <div className="eyebrow">
@@ -88,14 +123,18 @@ export default function Join({ id }: { id?: string }) {
               month: "short",
             })}
           </div>
-          <h1>Today’s campaigns</h1>
+          <h1>
+            {ref
+              ? (scoped[0]?.restaurant || "Restaurant") + " campaigns"
+              : "Today’s campaigns"}
+          </h1>
           <p>Pick a brief, check the reward and share your video.</p>
         </div>
         <div className="open-total">
-          <strong>{list.length}</strong> open now
+          <strong>{scoped.length}</strong> open now
         </div>
       </section>
-      {user?.admin && (
+      {!ref && user?.admin && (
         <>
           <Creator
             social
@@ -112,89 +151,101 @@ export default function Join({ id }: { id?: string }) {
           )}
         </>
       )}
-      <div className="filters">
-        {["All", "Restaurant", "Social", ...(user ? ["Joined"] : [])].map(
-          (f) => (
-            <button
-              key={f}
-              aria-pressed={filter === f}
-              onClick={() => choose(f)}
-            >
-              {f}
-            </button>
-          ),
-        )}
-      </div>
+      {!ref && (
+        <div className="filters">
+          {["All", "Restaurant", "Social", ...(user ? ["Joined"] : [])].map(
+            (f) => (
+              <button
+                key={f}
+                aria-pressed={filter === f}
+                onClick={() => choose(f)}
+              >
+                {f}
+              </button>
+            ),
+          )}
+        </div>
+      )}
       {!visible.length && (
         <article>
-          {filter === "Joined"
-            ? "You haven’t joined any open campaigns yet."
-            : "No active campaigns in this view."}{" "}
-          {filter !== "All" && (
+          {ref
+            ? "This restaurant has no active campaigns."
+            : filter === "Joined"
+              ? "You haven’t joined any open campaigns yet."
+              : "No active campaigns in this view."}{" "}
+          {!ref && filter !== "All" && (
             <button className="dismiss" onClick={() => choose("All")}>
               View all campaigns
             </button>
           )}
         </article>
       )}
-      <div className="campaign-list">
-        {visible.map((c) => {
-          const entry = user?.entries.find((e) => e.campaign === c.id);
-          const join = user?.joins.find((j) => j.campaign === c.id);
-          const progress = entry
-            ? "Video " + entry.status.toLowerCase()
-            : join?.decision === "Approved"
-              ? "Ready to submit"
-              : join?.decision === "Pending"
-                ? "Receipt pending"
-                : join
-                  ? "Receipt rejected"
-                  : "";
-          return (
-            <a
-              className="campaign-tile"
-              key={c.id}
-              id={"item-" + c.id}
-              href={
-                "/campaigns/" +
-                c.id +
-                (filter === "All" ? "" : "?filter=" + filter)
-              }
-            >
-              {c.has_artwork ? (
-                <img alt="" loading="lazy" src={"/api/artwork?id=" + c.id} />
-              ) : (
-                <span className="tile-icon">
-                  <Icon name={c.ref ? "Register" : "Campaigns"} />
-                </span>
-              )}
-              <div className="tile-content">
-                <div className="tile-top">
-                  <b>{c.ref ? "Restaurant" : "Social"}</b>
-                  <span>Ends {formatDate(c.end)}</span>
-                </div>
-                <h2>{c.title}</h2>
-                <small>
-                  {c.restaurant}
-                  {c.ref ? " · " + c.area : ""}
-                  {progress ? " · " + progress : ""}
-                </small>
-                <Balance item={c} />
-                <div className="tile-bottom">
-                  <span>
-                    {" "}
-                    View campaign <Icon name="Arrow" />
-                  </span>
-                </div>
-              </div>
-            </a>
-          );
-        })}
-      </div>
+      <CampaignCards visible={visible} suffix={suffix} />
     </div>
   );
 }
 
+function CampaignCards({
+  visible,
+  suffix,
+}: {
+  visible: Listing[];
+  suffix: string;
+}) {
+  const { user } = useContext(Customer);
+  return (
+    <div className="campaign-list">
+      {visible.map((c) => {
+        const entry = user?.entries.find((e) => e.campaign === c.id);
+        const join = user?.joins.find((j) => j.campaign === c.id);
+        const progress = entry
+          ? "Video " + entry.status.toLowerCase()
+          : join?.decision === "Approved"
+            ? "Ready to submit"
+            : join?.decision === "Pending"
+              ? "Receipt pending"
+              : join
+                ? "Receipt rejected"
+                : "";
+        return (
+          <a
+            className="campaign-tile"
+            key={c.id}
+            id={"item-" + c.id}
+            href={"/campaigns/" + c.id + suffix}
+          >
+            {c.has_artwork ? (
+              <img alt="" loading="lazy" src={"/api/artwork?id=" + c.id} />
+            ) : (
+              <span className="tile-icon">
+                <Icon name={c.ref ? "Register" : "Campaigns"} />
+              </span>
+            )}
+            <div className="tile-content">
+              <div className="tile-top">
+                <b>{c.ref ? "Restaurant" : "Social"}</b>
+                <span>Ends {formatDate(c.end)}</span>
+              </div>
+              <h2>{c.title}</h2>
+              <small>
+                {c.restaurant}
+                {c.ref ? " · " + c.area : ""}
+                {progress ? " · " + progress : ""}
+              </small>
+              <Balance item={c} />
+              <div className="tile-bottom">
+                <span>
+                  {" "}
+                  View campaign <Icon name="Arrow" />
+                </span>
+              </div>
+            </div>
+          </a>
+        );
+      })}
+    </div>
+  );
+}
 export function ProfileCampaigns() {
   const { user } = useContext(Customer);
   const [list, set] = useState<Listing[]>(),
@@ -217,23 +268,30 @@ export function ProfileCampaigns() {
       i === a.findIndex((v) => v.campaign === j.campaign),
   );
   return (
-    <div className="profile-briefs">
+    <div className="profile-briefs campaign-board">
       {!active.length && !archived.length && (
         <article>
           <h2>Open campaigns</h2>
           <p>Join a campaign to track your progress here.</p>
         </article>
       )}
-      {(joined.size ? active : list).map((c) => (
-        <CampaignPage key={c.id} campaign={c} back="" />
-      ))}
+      <CampaignCards
+        visible={joined.size ? active : list}
+        suffix="?from=profile"
+      />{" "}
       {archived.map((j) => (
-        <article key={j.campaign}>
-          <div className="eyebrow">Inactive · {j.closes}</div>
-          <h3>{j.title}</h3>
-          {user.entries.find((e) => e.campaign === j.campaign)?.status ||
-            j.decision}
-        </article>
+        <a
+          className="campaign-tile"
+          href={"/campaigns/" + j.campaign + "?from=profile"}
+          key={j.campaign}
+        >
+          <div>
+            <div className="eyebrow">Inactive · {j.closes}</div>
+            <h3>{j.title}</h3>
+            {user.entries.find((e) => e.campaign === j.campaign)?.status ||
+              j.decision}
+          </div>
+        </a>
       ))}
     </div>
   );
@@ -271,7 +329,11 @@ function CampaignPage({
         {back && (
           <a className="back-link" href={back}>
             <Icon name="Back" />
-            All campaigns
+            {back.startsWith("/profile")
+              ? "Profile campaigns"
+              : back.includes("restaurant=")
+                ? "Restaurant campaigns"
+                : "All campaigns"}
           </a>
         )}
         {user?.admin && user.owned?.includes(c.id) && (

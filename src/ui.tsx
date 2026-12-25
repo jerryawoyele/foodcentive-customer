@@ -222,3 +222,28 @@ export function TabSkeleton({ campaign = false }: { campaign?: boolean }) {
     </div>
   );
 }
+
+export function PageSkeleton({
+  kind,
+}: {
+  kind: "discover" | "campaigns" | "detail" | "settings";
+}) {
+  return (
+    <div
+      role="status"
+      aria-label={"Loading " + kind}
+      className={"page-placeholder " + kind + "-placeholder"}
+    >
+      <span />
+      <span />
+      <div>
+        {Array.from(
+          { length: kind === "discover" ? 6 : kind === "detail" ? 2 : 4 },
+          (_, i) => (
+            <span key={i} />
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
