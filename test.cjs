@@ -56,6 +56,12 @@ server.listen(0, "127.0.0.1", async () => {
     };
     await call("restaurants", data, "", 400);
     await google("someone@outlook.com");
+    assert.equal((await call("profile")).user.promptArea, true);
+    await call("area", { promptShown: true });
+    await google("someone@outlook.com");
+    const returning = (await call("profile")).user;
+    assert.equal(returning.promptArea, false);
+    assert.equal(returning.area, "");
     assert.equal((await call("profile")).user.business, false);
     await call(
       "restaurants",
@@ -122,6 +128,7 @@ server.listen(0, "127.0.0.1", async () => {
     const updated = (await call("profile")).user;
     assert.equal(updated.handle, "creator_24");
     assert.equal(updated.area, "Ikeja");
+    assert.equal(updated.promptArea, false);
     const { suggest } = require("./geo.cjs");
     assert.equal(suggest("Lagos", "LA", "NG"), "Lagos");
     assert.equal(
@@ -308,6 +315,7 @@ server.listen(0, "127.0.0.1", async () => {
       400,
     );
     await call("email-confirm", { code: otp });
+    assert.equal((await call("profile")).user.promptArea, true);
     assert.equal((await call("profile")).user.email, email);
     assert.equal((await call("stores")).stores.length, 0);
     await call("restaurants", { ...data, email });

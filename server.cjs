@@ -60,7 +60,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified,handle,bio,color,area,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
+          "SELECT id,name,email,google_verified,handle,bio,color,area,prompt_area,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
@@ -174,6 +174,10 @@ async function customerApi(route, data, req, res) {
     return { saved: true };
   }
   if (route === "area") {
+    if (data.promptShown === true) {
+      await run("UPDATE customers SET prompt_area=FALSE WHERE id=$1", me.id);
+      return { saved: true };
+    }
     if (data.suggest === true) {
       return {
         suggestion: suggest(
@@ -185,7 +189,11 @@ async function customerApi(route, data, req, res) {
     }
     if (data.area !== "" && !cities.includes(data.area))
       return invalid("Choose a Lagos local government.");
-    await run("UPDATE customers SET area=$1 WHERE id=$2", data.area, me.id);
+    await run(
+      "UPDATE customers SET area=$1,prompt_area=FALSE WHERE id=$2",
+      data.area,
+      me.id,
+    );
     return { saved: true };
   }
   if (route === "save-profile") {
@@ -253,6 +261,7 @@ async function customerApi(route, data, req, res) {
             bio: me.bio,
             color: me.color,
             area: me.area,
+            promptArea: me.prompt_area && !me.area,
             autoplay: me.autoplay,
             motion: me.reduce_motion,
             admin: isAdmin(me),

@@ -1,4 +1,4 @@
-import { useState, useRef, useContext } from "react";
+import { useState, useRef, useContext, useEffect } from "react";
 import { Customer } from "./Customer";
 import { api, Form, Icon } from "./ui";
 import areas from "./areas.json";
@@ -34,6 +34,15 @@ export default function Area() {
   const modal = useRef<HTMLDialogElement>(null);
   const [area, set] = useState(""),
     [manual, toggle] = useState(false);
+  useEffect(() => {
+    if (!user?.promptArea || user.area || !modal.current || modal.current.open)
+      return;
+    modal.current.showModal();
+    // Acknowledge only after display so sign-in redirects can't consume it.
+    void api("area", { promptShown: true }).catch(() => {
+      // A failed acknowledgement can be retried on the next page load.
+    });
+  }, [user?.id, user?.promptArea, user?.area]);
   const label =
     user === undefined
       ? sessionStorage.getItem("fc-area") === null

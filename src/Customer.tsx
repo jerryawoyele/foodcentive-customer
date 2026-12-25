@@ -16,6 +16,7 @@ export type User = {
   motion: boolean;
   id: number;
   area: string;
+  promptArea: boolean;
   handle?: string;
   bio: string;
   color: number;
