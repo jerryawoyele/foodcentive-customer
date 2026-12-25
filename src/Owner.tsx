@@ -1,6 +1,6 @@
 import { Spending } from "./Budget";
 import { useState, useContext, useEffect } from "react";
-import { api, Form, Details, Loader, type Account } from "./ui";
+import { api, Form, Details, PageSkeleton, type Account } from "./ui";
 import { Customer } from "./Customer";
 const campaigns = location.pathname === "/restaurant-campaigns";
 import { Creator, Proof } from "./CampaignTools";
@@ -36,7 +36,7 @@ export default function Owner() {
     await show(account!.ref, key);
     say(route === "create" ? "Campaign published." : "Review saved.");
   }
-  if (!user?.business || loading) return <Loader />;
+  if (!user?.business || loading) return <PageSkeleton kind="workspace" />;
   return (
     <div className="column">
       {!account ? (

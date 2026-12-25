@@ -1,7 +1,7 @@
 import { Spending } from "./Budget";
 import Choice from "./Choice";
 import { Creator, Proof } from "./CampaignTools";
-import { Loader } from "./ui";
+import { PageSkeleton } from "./ui";
 import { useState, useEffect, useContext, useRef } from "react";
 import { Customer } from "./Customer";
 import GoogleSignIn from "./GoogleSignIn";
@@ -183,7 +183,8 @@ export default function Admin() {
       document.removeEventListener("visibilitychange", sync);
     };
   }, [user?.admin]);
-  if (user === undefined) return <Loader />;
+  if (user === undefined || (user?.admin && !data && !error))
+    return <PageSkeleton kind="admin" />;
   if (!user?.admin)
     return (
       <section className="column account">

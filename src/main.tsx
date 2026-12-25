@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import Area from "./Area";
-import { Loader, PageSkeleton } from "./ui";
+import { PageSkeleton } from "./ui";
 import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, Icon } from "./ui";
@@ -169,6 +169,14 @@ function App() {
           !!r.user?.motion,
         );
         sessionStorage.setItem("fc-area", r.user?.area || "");
+        sessionStorage.setItem(
+          "fc-profile",
+          !r.user
+            ? "guest"
+            : r.user.admin || r.user.business
+              ? "manager"
+              : "customer",
+        );
         setUser(r.user);
         if (r.offline)
           setError(
@@ -260,7 +268,15 @@ function App() {
             route === "/campaigns" ? (
               <PageSkeleton kind={detail ? "detail" : "campaigns"} />
             ) : (
-              <Loader />
+              <PageSkeleton
+                kind={
+                  route === "/admin"
+                    ? "admin"
+                    : route === "/restaurant"
+                      ? "restaurant"
+                      : "workspace"
+                }
+              />
             )
           }
         >

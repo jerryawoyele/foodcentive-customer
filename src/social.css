@@ -616,27 +616,6 @@ header::before {
   border: none;
   pointer-events: none;
 }
-.tab-placeholder {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-block: 18px;
-}
-.tab-placeholder span {
-  aspect-ratio: 2/3;
-  border-radius: 14px;
-  background: linear-gradient(115deg, #ede8e4, #f4f1ef, #ede8e4);
-}
-.tab-placeholder.brief {
-  grid-template-columns: 1fr;
-}
-.tab-placeholder.brief span {
-  aspect-ratio: auto;
-  height: 76px;
-}
-.tab-placeholder.brief span:first-child {
-  height: 155px;
-}
 .campaign-page .campaign-nav {
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -688,57 +667,230 @@ header::before {
   background: #ebe7e3;
 }
 
-.page-placeholder {
-  display: grid;
-  gap: 20px;
-  padding-block: 22px;
-  max-width: 1140px;
-  margin: auto;
-}
-.page-placeholder span {
-  display: block;
-  background: #ebe7e3;
-  border-radius: 18px;
-}
-.page-placeholder > span:first-child {
-  width: min(55%, 300px);
-  height: 38px;
-}
-.page-placeholder > span:nth-child(2) {
-  height: 170px;
-}
-.page-placeholder > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 16px;
-}
-.page-placeholder > div span {
-  height: 185px;
-}
-.discover-placeholder > span:nth-child(2) {
-  height: 50px;
-}
-.discover-placeholder > div {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-}
-.discover-placeholder > div span {
-  height: 104px;
-}
-.settings-placeholder {
-  max-width: 680px;
-}
-.settings-placeholder > div {
-  grid-template-columns: 1fr;
-}
-.settings-placeholder > div span {
-  height: 88px;
-}
-.detail-placeholder > div span {
-  height: 310px;
-}
 .campaign-board > .back-link {
   margin-block: 12px 18px;
 }
 .profile-briefs .campaign-list {
   grid-template-columns: 1fr;
+}
+.skeleton {
+  pointer-events: none;
+  min-width: 0;
+}
+.sk {
+  display: block;
+  background: #ebe7e3;
+  border-radius: 9px;
+}
+.sk:empty:not(.monogram, .cover, .open-total, .venue-logo, .tile-icon, .food) {
+  min-height: 13px;
+}
+.sk.short {
+  width: 48%;
+}
+.sk.heading {
+  height: 22px;
+  width: 74%;
+}
+.sk.title {
+  width: min(70%, 310px);
+  height: clamp(42px, 5vw, 64px);
+}
+.sk.section-title {
+  width: min(54%, 215px);
+  height: 29px;
+  margin: 24px 0 18px;
+}
+.sk.back {
+  width: 130px;
+  height: 20px;
+  margin: 16px auto 16px 0;
+}
+.sk.name {
+  width: 54%;
+  height: 34px;
+  margin: 16px 0 9px;
+}
+.sk.cover {
+  border-radius: 0;
+}
+.sk.monogram,
+.sk.circle,
+.sk.open-total {
+  border-radius: 50%;
+  flex: none;
+}
+.sk.circle {
+  width: 44px;
+  height: 44px;
+}
+.sk.pill-shape {
+  width: 100px;
+  height: 44px;
+  border-radius: 40px;
+  flex: none;
+}
+.sk.field {
+  height: 50px;
+  border-radius: 30px;
+}
+article > .sk.field,
+.admin > .sk.field {
+  margin-top: 18px;
+}
+.sk.manage-shape {
+  height: 64px;
+  margin: 20px 0;
+  border-radius: 20px;
+}
+.sk.progress {
+  height: 8px;
+  margin: 18px 0;
+}
+.sk.metric {
+  height: 102px;
+  border-radius: 20px;
+}
+.sk.reel-shape {
+  height: 75dvh;
+  width: min(100%, 450px);
+  margin: auto;
+}
+.sk-lines {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.sk-count {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 12px 0;
+}
+.sk-count .sk:first-child {
+  width: 22px;
+  height: 22px;
+}
+.sk-count .sk:last-child {
+  width: 65%;
+}
+.sk-login {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+.sk-login .sk:not(.heading, .circle) {
+  width: min(100%, 370px);
+}
+.sk-login .sk.heading {
+  width: 55%;
+  height: 42px;
+}
+.sk-pills {
+  display: flex;
+  gap: 9px;
+  overflow: hidden;
+  margin: 20px 0;
+}
+.sk-pills .sk:nth-child(odd) {
+  width: 78px;
+}
+.sk-store {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 14px;
+}
+.sk.thumb {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 17px;
+}
+.sk.arrow {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.sk.food {
+  aspect-ratio: 1.45;
+  border-radius: 15px;
+  margin-bottom: 14px;
+}
+.skeleton :is(.campaign-hero, .venue-card, .banner) {
+  background: #f2eeeb;
+}
+.skeleton .campaign-hero .sk-lines {
+  max-width: 78%;
+}
+.skeleton .campaign-hero .sk.title {
+  width: 84%;
+}
+.skeleton .admin-title .sk-lines {
+  max-width: 60%;
+}
+.skeleton .admin-title .heading {
+  height: 48px;
+}
+.skeleton .campaign-list {
+  margin-top: 18px;
+}
+.skeleton .tile-icon {
+  aspect-ratio: 4/5;
+}
+.skeleton .venue-card .sk-lines {
+  gap: 23px;
+}
+.skeleton .venue-card .heading {
+  height: 45px;
+}
+.skeleton .admin-tabs .sk:last-child {
+  grid-column: auto;
+}
+@media (max-width: 760px) {
+  .sk-store {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px;
+    gap: 10px;
+  }
+  .sk.thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+  .sk.arrow {
+    position: absolute;
+    top: 14px;
+    right: 12px;
+  }
+  .sk-store .sk-lines {
+    gap: 7px;
+  }
+  .sk-store .heading {
+    height: 16px;
+    width: 94%;
+  }
+  .sk.pill-shape {
+    width: 84px;
+  }
+  .skeleton .campaign-hero .sk-lines {
+    max-width: 100%;
+  }
+  .skeleton .admin-tabs .sk:last-child {
+    grid-column: 1/-1;
+  }
+}
+
+.skeleton .profile-actions .sk {
+  box-shadow: 0 0 0 3px white;
+}
+.skeleton .sk.cover {
+  background: #e8e3ef;
 }

@@ -1,5 +1,5 @@
 import Choice from "./Choice";
-import { Loader, TabSkeleton, PageSkeleton } from "./ui";
+import { TabSkeleton, PageSkeleton } from "./ui";
 import {
   useLayoutEffect,
   useContext,
@@ -805,7 +805,7 @@ export default function Browse({ discover }: { discover: boolean }) {
     return discover ? (
       <PageSkeleton kind="discover" />
     ) : query.has("story") ? (
-      <Loader />
+      <PageSkeleton kind="video"/>
     ) : (
       <div className="clip-grid" role="status" aria-label="Loading videos">
         {Array.from({ length: 6 }, (_, i) => (

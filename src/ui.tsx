@@ -61,8 +61,12 @@ export async function api<T>(
   const result = await response.json().catch(() => null);
   if (!response.ok || !result)
     throw Error(result?.error || "Service unavailable. Please retry.");
-  if (action === "logout" || action === "logout-all")
+  if (action === "logout" || action === "logout-all") {
     sessionStorage.removeItem("fc-area");
+    sessionStorage.setItem("fc-profile", "guest");
+  }
+  if (action === "google" || action === "email-confirm")
+    sessionStorage.setItem("fc-profile", "customer");
   return result;
 }
 export function Form({
@@ -183,67 +187,4 @@ export function Icon({ name }: { name: string }) {
   );
 }
 
-export function Loader() {
-  return (
-    <div
-      id="loading"
-      role="status"
-      aria-label="Loading FoodCentive"
-      aria-live="polite"
-    >
-      <div className="loaderMark">
-        <svg
-          width="48"
-          height="48"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        >
-          <path d="M2 17h20M4 14a8 8 0 0 1 16 0ZM12 6V3m-2 0h4M6 20h12" />
-        </svg>
-      </div>
-      <strong>FoodCentive</strong>
-    </div>
-  );
-}
-
-export function TabSkeleton({ campaign = false }: { campaign?: boolean }) {
-  return (
-    <div
-      role="status"
-      aria-label="Loading tab"
-      className={campaign ? "tab-placeholder brief" : "tab-placeholder"}
-    >
-      <span />
-      <span />
-      <span />
-    </div>
-  );
-}
-
-export function PageSkeleton({
-  kind,
-}: {
-  kind: "discover" | "campaigns" | "detail" | "settings";
-}) {
-  return (
-    <div
-      role="status"
-      aria-label={"Loading " + kind}
-      className={"page-placeholder " + kind + "-placeholder"}
-    >
-      <span />
-      <span />
-      <div>
-        {Array.from(
-          { length: kind === "discover" ? 6 : kind === "detail" ? 2 : 4 },
-          (_, i) => (
-            <span key={i} />
-          ),
-        )}
-      </div>
-    </div>
-  );
-}
+export { PageSkeleton, TabSkeleton } from "./Skeleton";

@@ -6,7 +6,7 @@ const ProfileCampaigns = lazy(() =>
 import { areaLabel } from "./Area";
 import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
-import { Loader, TabSkeleton, PageSkeleton } from "./ui";
+import { TabSkeleton, PageSkeleton } from "./ui";
 import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
@@ -85,7 +85,7 @@ export function Profile() {
     return location.pathname === "/settings" ? (
       <PageSkeleton kind="settings" />
     ) : (
-      <Loader />
+      <PageSkeleton kind="profile"/>
     );
   if (user && location.pathname === "/settings")
     return <Settings user={user} />;

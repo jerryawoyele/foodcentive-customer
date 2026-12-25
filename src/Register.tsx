@@ -2,7 +2,7 @@ import EmailSignIn from "./EmailSignIn";
 import { useContext, useState } from "react";
 import { Customer } from "./Customer";
 import GoogleSignIn from "./GoogleSignIn";
-import { api, Form, Loader } from "./ui";
+import { api, Form, PageSkeleton } from "./ui";
 export default function Register() {
   const { user } = useContext(Customer);
   const [draft, set] = useState<{ restaurant: string; email: string } | null>(
@@ -12,7 +12,7 @@ export default function Register() {
     sessionStorage.removeItem("registration");
     set(null);
   }
-  if (user === undefined) return <Loader />;
+  if (user === undefined) return <PageSkeleton kind="restaurant"/>;
 
   const logout = (
     <Form
