@@ -232,6 +232,9 @@ select {
   padding: 12px 12px 22px;
   border-radius: 22px;
 }
+.foods article > a:first-child {
+  display: flow-root;
+}
 .foods img,
 .poster {
   width: 100%;
