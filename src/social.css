@@ -514,11 +514,8 @@ dialog.watch-dialog {
   .watch-dialog .exit-player {
     top: max(12px, env(safe-area-inset-top));
   }
-  .watch-dialog .rocker {
-    display: flex;
-    right: 6px;
-    transform: scale(0.75);
-    transform-origin: right center;
+  .trending .rocker {
+    display: none;
   }
 }
 .profile-actions {
@@ -591,5 +588,74 @@ dialog.watch-dialog {
   .campaign-columns .artwork img {
     max-height: none;
     aspect-ratio: auto;
+  }
+}
+
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow: 0 0 0 100vmax var(--paper);
+  clip-path: inset(0 -100vmax);
+}
+.clip-frame .grid-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: none;
+  pointer-events: none;
+}
+.tab-placeholder {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-block: 18px;
+}
+.tab-placeholder span {
+  aspect-ratio: 2/3;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #ede8e4, #f4f1ef, #ede8e4);
+}
+.tab-placeholder.brief {
+  grid-template-columns: 1fr;
+}
+.tab-placeholder.brief span {
+  aspect-ratio: auto;
+  height: 76px;
+}
+.tab-placeholder.brief span:first-child {
+  height: 155px;
+}
+.campaign-page .campaign-nav {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+.campaign-nav .back-link {
+  margin-right: auto;
+}
+.campaign-page .campaign-nav > button {
+  padding: 12px 18px;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 24px;
+}
+.campaign-page .campaign-nav > .dismiss {
+  background: white;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+@media (max-width: 520px) {
+  .campaign-nav .back-link {
+    flex-basis: 100%;
+  }
+  .campaign-page .campaign-nav {
+    justify-content: flex-start;
+    gap: 10px;
   }
 }

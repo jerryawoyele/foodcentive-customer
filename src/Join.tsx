@@ -2,7 +2,7 @@ import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
 import { Customer } from "./Customer";
-import { api, Icon, Form, Loader, type Listing } from "./ui";
+import { api, Icon, Form, Loader, TabSkeleton, type Listing } from "./ui";
 async function compress(file: File) {
   if (!file?.size || file.size > 15000000)
     throw Error("Select a receipt photo under 15 MB.");
@@ -205,7 +205,7 @@ export function ProfileCampaigns() {
       .catch(() => fail(true));
   }, []);
   if (error) return <p role="alert">Could not load campaigns.</p>;
-  if (!list || !user) return <Loader />;
+  if (!list || !user) return <TabSkeleton campaign />;
   const joined = new Set([
     ...user.joins.map((j) => j.campaign),
     ...(user.owned || []),

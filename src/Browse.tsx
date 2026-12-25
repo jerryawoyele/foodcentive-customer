@@ -1,5 +1,5 @@
 import Choice from "./Choice";
-import { Loader } from "./ui";
+import { Loader, TabSkeleton } from "./ui";
 import {
   useLayoutEffect,
   useContext,
@@ -398,9 +398,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
         >
           <Icon name="Up" />
         </button>
-        <small>
-          {index + 1} / {items.length}
-        </small>
+
         <button
           aria-label="Next review"
           disabled={index === items.length - 1}
@@ -431,6 +429,76 @@ export function VideoGrid({
 }) {
   const [limit, more] = useState(12);
   const [selected, pick] = useState<number | null>(null);
+
+  const { user } = useContext(Customer);
+  const grid = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+  const [automatic, setAutomatic] = useState(false);
+  const [visible, setVisible] = useState<number[]>([]);
+  const [foreground, setForeground] = useState(!document.hidden);
+  const enabled =
+    selected === null &&
+    foreground &&
+    user !== undefined &&
+    user?.autoplay !== false;
+  useEffect(() => {
+    const media = matchMedia("(max-width:760px), (hover:none)");
+    const reduce = matchMedia("(prefers-reduced-motion:reduce)");
+    function update() {
+      setForeground(!document.hidden);
+      setAutomatic(media.matches && !reduce.matches);
+      setPreview(null);
+    }
+    update();
+    media.addEventListener("change", update);
+    reduce.addEventListener("change", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      media.removeEventListener("change", update);
+      reduce.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  const count = Math.min(limit, items.length);
+  useEffect(() => {
+    setPreview(null);
+    if (!enabled || !automatic) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisible((old) => {
+          const next = new Set(old);
+          for (const e of entries) {
+            const i = Number((e.target as HTMLElement).dataset.index);
+            if (e.intersectionRatio >= 0.55) next.add(i);
+            else next.delete(i);
+          }
+          return [...next].sort((a, b) => a - b);
+        });
+      },
+      { threshold: [0.55], rootMargin: "-60px 0px -64px" },
+    );
+    grid.current
+      ?.querySelectorAll(".clip-frame")
+      .forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [enabled, automatic, count]);
+  useEffect(() => {
+    if (enabled && automatic)
+      setPreview((i) =>
+        i !== null && visible.includes(i) ? i : (visible[0] ?? null),
+      );
+  }, [visible, enabled, automatic]);
+  function advance() {
+    setPreview(
+      (i) => visible[(visible.indexOf(i ?? -1) + 1) % visible.length] ?? null,
+    );
+  }
+  useEffect(() => {
+    if (!enabled || !automatic || preview === null || visible.length < 2)
+      return;
+    const timeout = setTimeout(advance, 8000);
+    return () => clearTimeout(timeout);
+  }, [enabled, automatic, preview, visible]);
   const sentinel = useRef<HTMLDivElement>(null);
   const viewer = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -451,7 +519,7 @@ export function VideoGrid({
 
   return (
     <>
-      <div className={"clip-grid" + (profile ? " compact" : "")}>
+      <div ref={grid} className={"clip-grid" + (profile ? " compact" : "")}>
         {items.slice(0, limit).map((s, i) => {
           const cover = !s.url
             ? poster(s.id)
@@ -466,12 +534,19 @@ export function VideoGrid({
             <button
               key={key(s)}
               className="clip-card"
+              onPointerEnter={(e) => {
+                if (!automatic && enabled && e.pointerType === "mouse")
+                  setPreview(i);
+              }}
+              onPointerLeave={() => {
+                if (!automatic) setPreview(null);
+              }}
               onClick={() => {
                 viewer.current?.showModal();
                 pick(i);
               }}
             >
-              <span className="clip-frame">
+              <span className="clip-frame" data-index={i}>
                 {cover ? (
                   <img
                     loading={i < 3 ? "eager" : "lazy"}
@@ -482,6 +557,35 @@ export function VideoGrid({
                 ) : (
                   <span className="clip-label">{s.restaurant}</span>
                 )}
+
+                {enabled &&
+                  preview === i &&
+                  (!s.url ? (
+                    <video
+                      className="grid-preview"
+                      muted
+                      playsInline
+                      autoPlay
+                      loop={!automatic || visible.length < 2}
+                      onEnded={advance}
+                      onError={() => {
+                        if (automatic) advance();
+                      }}
+                      src={clips["../reel" + s.id + ".mp4"]}
+                    />
+                  ) : embed(s.url) && !s.url.includes("instagram.com") ? (
+                    <iframe
+                      className="grid-preview"
+                      tabIndex={-1}
+                      title={s.title}
+                      aria-hidden="true"
+                      allow="autoplay"
+                      src={
+                        embed(s.url) +
+                        "?autoplay=1&mute=1&muted=1&controls=0&playsinline=1"
+                      }
+                    />
+                  ) : null)}
                 <svg
                   className="clip-badge"
                   viewBox="0 0 24 24"
@@ -539,7 +643,7 @@ export function ProfileClips({ liked = false }: { liked?: boolean }) {
   }, [liked]);
   if (!user) return null;
   if (liked && error) return <p role="alert">Unable to load liked videos.</p>;
-  if (liked && !list) return <Loader />;
+  if (liked && !list) return <TabSkeleton />;
   const items = liked
     ? list!.filter((s) => user.likes.includes(key(s)))
     : user.entries.map((e) => ({

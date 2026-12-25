@@ -208,3 +208,17 @@ export function Loader() {
     </div>
   );
 }
+
+export function TabSkeleton({ campaign = false }: { campaign?: boolean }) {
+  return (
+    <div
+      role="status"
+      aria-label="Loading tab"
+      className={campaign ? "tab-placeholder brief" : "tab-placeholder"}
+    >
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}

@@ -1,12 +1,12 @@
 import { ProfileClips } from "./Browse";
-import { lazy } from "react";
+import { lazy, Suspense } from "react";
 const ProfileCampaigns = lazy(() =>
   import("./Join").then((m) => ({ default: m.ProfileCampaigns })),
 );
 import { areaLabel } from "./Area";
 import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
-import { Loader } from "./ui";
+import { Loader, TabSkeleton } from "./ui";
 import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
@@ -210,7 +210,11 @@ function SocialProfile({ user }: { user: User }) {
             <a href="/">Explore Trending →</a>
           </article>
         ))}
-      {tab === "Campaigns" && <ProfileCampaigns />}
+      {tab === "Campaigns" && (
+        <Suspense fallback={<TabSkeleton campaign />}>
+          <ProfileCampaigns />
+        </Suspense>
+      )}
       <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
         <div className="modal-head">
           <h2>Edit profile</h2>
