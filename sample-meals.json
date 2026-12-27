@@ -1,0 +1,266 @@
+[
+  {
+    "id": -1,
+    "ref": "sample-0",
+    "restaurant": "Ember Kitchen",
+    "area": "Ikeja",
+    "category": "Rice",
+    "name": "Smoky Jollof & Chicken",
+    "price": 5500,
+    "description": "Party jollof with grilled chicken and pepper sauce.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Plantain",
+        "price": 700
+      },
+      {
+        "name": "Grilled chicken",
+        "price": 1800
+      }
+    ]
+  },
+  {
+    "id": -2,
+    "ref": "sample-0",
+    "restaurant": "Ember Kitchen",
+    "area": "Ikeja",
+    "category": "Rice",
+    "name": "Coconut Rice",
+    "price": 4600,
+    "description": "Coconut rice with spiced vegetables.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Plantain",
+        "price": 700
+      },
+      {
+        "name": "Grilled chicken",
+        "price": 1800
+      }
+    ]
+  },
+  {
+    "id": -3,
+    "ref": "sample-1",
+    "restaurant": "Stack House",
+    "area": "Lekki",
+    "category": "Burgers",
+    "name": "Double Smash Burger",
+    "price": 6200,
+    "description": "Two beef patties, cheddar, pickles and house sauce.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Fries",
+        "price": 1200
+      },
+      {
+        "name": "Extra cheese",
+        "price": 500
+      }
+    ]
+  },
+  {
+    "id": -4,
+    "ref": "sample-1",
+    "restaurant": "Stack House",
+    "area": "Lekki",
+    "category": "Burgers",
+    "name": "Crispy Chicken Burger",
+    "price": 5200,
+    "description": "Crispy chicken, slaw and garlic mayo.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Fries",
+        "price": 1200
+      },
+      {
+        "name": "Extra cheese",
+        "price": 500
+      }
+    ]
+  },
+  {
+    "id": -5,
+    "ref": "sample-2",
+    "restaurant": "Wrap District",
+    "area": "Surulere",
+    "category": "Shawarma",
+    "name": "Chicken Shawarma",
+    "price": 3500,
+    "description": "Grilled chicken, cabbage and creamy garlic sauce.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Sausage",
+        "price": 600
+      },
+      {
+        "name": "Extra sauce",
+        "price": 300
+      }
+    ]
+  },
+  {
+    "id": -6,
+    "ref": "sample-2",
+    "restaurant": "Wrap District",
+    "area": "Surulere",
+    "category": "Shawarma",
+    "name": "Beef Shawarma",
+    "price": 4000,
+    "description": "Spiced beef with crunchy vegetables.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Sausage",
+        "price": 600
+      },
+      {
+        "name": "Extra sauce",
+        "price": 300
+      }
+    ]
+  },
+  {
+    "id": -7,
+    "ref": "sample-3",
+    "restaurant": "Slice Club",
+    "area": "Yaba",
+    "category": "Pizza",
+    "name": "Pepperoni Pizza",
+    "price": 8500,
+    "description": "Thin crust with mozzarella and pepperoni.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Extra mozzarella",
+        "price": 1000
+      },
+      {
+        "name": "Chilli oil",
+        "price": 400
+      }
+    ]
+  },
+  {
+    "id": -8,
+    "ref": "sample-3",
+    "restaurant": "Slice Club",
+    "area": "Yaba",
+    "category": "Pizza",
+    "name": "Margherita Pizza",
+    "price": 7000,
+    "description": "Tomato, fresh basil and mozzarella.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Extra mozzarella",
+        "price": 1000
+      },
+      {
+        "name": "Chilli oil",
+        "price": 400
+      }
+    ]
+  },
+  {
+    "id": -9,
+    "ref": "sample-4",
+    "restaurant": "Suya Spot",
+    "area": "Ikorodu",
+    "category": "Suya",
+    "name": "Spicy Beef Suya",
+    "price": 4200,
+    "description": "Grilled beef, onions and groundnut spice.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Masa",
+        "price": 600
+      },
+      {
+        "name": "Extra yaji",
+        "price": 250
+      }
+    ]
+  },
+  {
+    "id": -10,
+    "ref": "sample-4",
+    "restaurant": "Suya Spot",
+    "area": "Ikorodu",
+    "category": "Suya",
+    "name": "Chicken Suya",
+    "price": 4800,
+    "description": "Chargrilled chicken with groundnut spice.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Masa",
+        "price": 600
+      },
+      {
+        "name": "Extra yaji",
+        "price": 250
+      }
+    ]
+  },
+  {
+    "id": -11,
+    "ref": "sample-5",
+    "restaurant": "Leaf & Lime",
+    "area": "Epe",
+    "category": "Salads",
+    "name": "Avocado Chicken Bowl",
+    "price": 5800,
+    "description": "Chicken, sliced avocado, greens and lime dressing.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Avocado",
+        "price": 900
+      },
+      {
+        "name": "Boiled egg",
+        "price": 450
+      }
+    ]
+  },
+  {
+    "id": -12,
+    "ref": "sample-5",
+    "restaurant": "Leaf & Lime",
+    "area": "Epe",
+    "category": "Salads",
+    "name": "Garden Salad",
+    "price": 3900,
+    "description": "Cucumber, tomato, greens and citrus dressing.",
+    "revision": 1,
+    "available": true,
+    "extras": [
+      {
+        "name": "Avocado",
+        "price": 900
+      },
+      {
+        "name": "Boiled egg",
+        "price": 450
+      }
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import sampleMeals from "../sample-meals.json";
 import { VideoOrder, Menu, Food } from "./Shop";
 import Choice from "./Choice";
 import { TabSkeleton, PageSkeleton } from "./ui";
@@ -35,29 +36,19 @@ const clips = import.meta.glob<string>("../reel*.mp4", {
   eager: true,
   import: "default",
 });
-const samples = [
-  "Ember Kitchen",
-  "Stack House",
-  "Wrap District",
-  "Slice Club",
-  "Suya Spot",
-  "Leaf & Lime",
-].map((restaurant, id) => ({
-  restaurant,
-  id,
-  ref: "sample-" + id,
-  area: ["Ikeja", "Lekki", "Surulere", "Yaba", "Ikorodu", "Epe"][id],
-  url: "",
-  score: 0,
-  title: [
-    "Smoky Jollof & Chicken",
-    "Double Smash Burger",
-    "Chicken Shawarma",
-    "Pepperoni Pizza",
-    "Spicy Beef Suya",
-    "Avocado Chicken Bowl",
-  ][id],
-}));
+const samples = sampleMeals
+  .filter((_, i) => i % 2 === 0)
+  .map((m, id) => ({
+    id,
+    ref: m.ref,
+    restaurant: m.restaurant,
+    area: m.area,
+    url: "",
+    score: 0,
+    title: m.name,
+    meal: m.id,
+    price: m.price,
+  }));
 const defaults = [
   "All meals",
   "Rice",
@@ -67,7 +58,7 @@ const defaults = [
   "Suya",
   "Salads",
 ];
-const prices = [5500, 6200, 3500, 8500, 4200, 5800];
+const prices = samples.map((s) => s.price);
 const key = (s: Story) => (s.url ? "video-" + s.id : s.ref);
 const photo = (s: Story) => images["../dish" + s.id + ".jpg"];
 const storeLink = (s: Store) =>
@@ -155,9 +146,6 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           <span className="timeline" aria-hidden="true" />
         </>
       )}
-      {active && s.meal && !details ? (
-        <VideoOrder id={s.meal} store={s.ref} />
-      ) : null}
       <div className="reelbar">
         {details && (
           <div className="more">
@@ -210,7 +198,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
             <Icon name="Up" />
           </span>
         </button>
-        <Heart story={key(s)} />
+        {active && s.meal ? <VideoOrder id={s.meal} store={s.ref} /> : null}
       </div>
     </section>
   );
@@ -234,7 +222,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       const t =
         instant || matchMedia("(prefers-reduced-motion: reduce)").matches
           ? 1
-          : Math.min(1, Math.max(0, (now - start) / 155));
+          : Math.min(1, Math.max(0, (now - start) / 320));
       el.scrollTop = from + (top - from) * (1 - (1 - t) ** 3);
       if (t < 1) frame.current = requestAnimationFrame(step);
       else {
@@ -530,7 +518,11 @@ function Foods({ items }: { items: Story[] }) {
               )}
               <h3>{s.title}</h3>
             </a>
-            <Heart story={key(s)} />
+            {s.meal ? (
+              <VideoOrder id={s.meal} store={s.ref} />
+            ) : (
+              <Heart story={key(s)} />
+            )}
             <a href={storeLink(s)}>{s.restaurant}</a>
             {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
           </article>
@@ -675,85 +667,91 @@ export function VideoGrid({
           const cover = coverFor(s);
           if (i >= ready) return <ClipPlaceholder key={key(s)} />;
           return (
-            <button
-              key={key(s)}
-              className="clip-card"
-              onPointerEnter={(e) => {
-                if (!automatic && enabled && e.pointerType === "mouse")
-                  setPreview(i);
-              }}
-              onPointerLeave={() => {
-                if (!automatic) setPreview(null);
-              }}
-              onClick={() => {
-                open(i);
-              }}
-            >
-              <span className="clip-frame" data-index={i}>
-                {cover ? (
-                  <img
-                    loading={i < 2 ? "eager" : "lazy"}
-                    fetchPriority={i < 2 ? "high" : "low"}
-                    onLoad={() => finish((old) => new Set(old).add(key(s)))}
-                    onError={(e) => {
-                      e.currentTarget.hidden = true;
-                      finish((old) => new Set(old).add(key(s)));
-                    }}
-                    decoding="async"
-                    src={cover}
-                    alt=""
-                  />
-                ) : (
-                  <span className="clip-label">{s.restaurant}</span>
-                )}
-
-                {enabled &&
-                  preview === i &&
-                  (!s.url ? (
-                    <video
-                      className="grid-preview"
-                      muted
-                      playsInline
-                      autoPlay
-                      loop={!automatic || visible.length < 2}
-                      onEnded={advance}
-                      onError={() => {
-                        if (automatic) advance();
+            <div key={key(s)} className="clip-item">
+              <button
+                className="clip-card"
+                onPointerEnter={(e) => {
+                  if (!automatic && enabled && e.pointerType === "mouse")
+                    setPreview(i);
+                }}
+                onPointerLeave={() => {
+                  if (!automatic) setPreview(null);
+                }}
+                onClick={() => {
+                  open(i);
+                }}
+              >
+                <span className="clip-frame" data-index={i}>
+                  {cover ? (
+                    <img
+                      loading={i < 2 ? "eager" : "lazy"}
+                      fetchPriority={i < 2 ? "high" : "low"}
+                      onLoad={() => finish((old) => new Set(old).add(key(s)))}
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                        finish((old) => new Set(old).add(key(s)));
                       }}
-                      src={clips["../reel" + s.id + ".mp4"]}
+                      decoding="async"
+                      src={cover}
+                      alt=""
                     />
-                  ) : embed(s.url) && !s.url.includes("instagram.com") ? (
-                    <iframe
-                      className="grid-preview"
-                      tabIndex={-1}
-                      title={s.title}
-                      aria-hidden="true"
-                      allow="autoplay"
-                      src={
-                        embed(s.url) +
-                        "?autoplay=1&mute=1&muted=1&controls=0&playsinline=1"
-                      }
+                  ) : (
+                    <span className="clip-label">{s.restaurant}</span>
+                  )}
+
+                  {enabled &&
+                    preview === i &&
+                    (!s.url ? (
+                      <video
+                        className="grid-preview"
+                        muted
+                        playsInline
+                        autoPlay
+                        loop={!automatic || visible.length < 2}
+                        onEnded={advance}
+                        onError={() => {
+                          if (automatic) advance();
+                        }}
+                        src={clips["../reel" + s.id + ".mp4"]}
+                      />
+                    ) : embed(s.url) && !s.url.includes("instagram.com") ? (
+                      <iframe
+                        className="grid-preview"
+                        tabIndex={-1}
+                        title={s.title}
+                        aria-hidden="true"
+                        allow="autoplay"
+                        src={
+                          embed(s.url) +
+                          "?autoplay=1&mute=1&muted=1&controls=0&playsinline=1"
+                        }
+                      />
+                    ) : null)}
+                  <svg
+                    className="clip-badge"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      width="22"
+                      height="22"
+                      x="1"
+                      y="1"
+                      rx="6"
+                      fill="white"
                     />
-                  ) : null)}
-                <svg
-                  className="clip-badge"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <rect
-                    width="22"
-                    height="22"
-                    x="1"
-                    y="1"
-                    rx="6"
-                    fill="white"
-                  />
-                  <path fill="#25172d" d="M9 6.5v11L18 12z" />
-                </svg>
-              </span>
-              <strong>{s.title}</strong>
-              <small>{s.status || s.restaurant}</small>
-            </button>
+                    <path fill="#25172d" d="M9 6.5v11L18 12z" />
+                  </svg>
+                </span>
+                <strong>{s.title}</strong>
+                <small>{s.status || s.restaurant}</small>
+              </button>
+              {s.meal && (
+                <div className="clip-corner">
+                  <VideoOrder id={s.meal} store={s.ref} />
+                </div>
+              )}
+            </div>
           );
         })}
       </div>

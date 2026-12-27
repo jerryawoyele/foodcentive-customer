@@ -87,3 +87,12 @@ CREATE TABLE IF NOT EXISTS food_orders (
 );
 CREATE INDEX IF NOT EXISTS orders_by_buyer ON food_orders(customer,id);
 CREATE INDEX IF NOT EXISTS orders_by_store ON food_orders(ref,id);
+
+-- Test receipts never enter the restaurant fulfilment queue.
+CREATE TABLE IF NOT EXISTS sample_orders (
+ id SERIAL PRIMARY KEY, customer INTEGER NOT NULL REFERENCES customers(id),
+ ref TEXT NOT NULL, restaurant TEXT NOT NULL, items JSONB NOT NULL,
+ total BIGINT NOT NULL CHECK(total>0), notes TEXT NOT NULL DEFAULT '',
+ created TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS sample_orders_by_customer ON sample_orders(customer,id);

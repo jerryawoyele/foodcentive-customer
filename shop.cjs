@@ -1,3 +1,4 @@
+const samples = require("./sample-meals.json");
 const { db, many, one } = require("./database.cjs");
 const bad = (error) => ({ error });
 const str = (v, max) =>
@@ -135,7 +136,7 @@ module.exports = async function shop(d, user, business) {
       orders: await many(
         "SELECT " +
           orderFields +
-          " FROM food_orders WHERE customer=$1 ORDER BY id DESC",
+          " FROM food_orders WHERE customer=$1 UNION ALL SELECT -id,ref,restaurant,items,total,'Sample checkout',created,notes FROM sample_orders WHERE customer=$1 ORDER BY created DESC",
         uid,
       ),
     };
@@ -161,18 +162,21 @@ module.exports = async function shop(d, user, business) {
     const { bag, bag_version: version } = customer;
     if (op === "cart") return { bag, version };
     if (op === "add") {
+      const sample = samples.find((m) => m.id === id);
       if (
-        !valid(id, 2147483647) ||
+        (!sample && !valid(id, 2147483647)) ||
         !valid(d.qty, 20) ||
         !Array.isArray(d.extras) ||
         d.extras.length > 8
       )
         return bad("Check your quantity and extras.");
-      const [meal] = await query(
-        base +
-          " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
-        id,
-      );
+      const [meal] = sample
+        ? [sample]
+        : await query(
+            base +
+              " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
+            id,
+          );
       if (!meal || meal.revision !== d.revision)
         return bad("Meal changed or unavailable. Refresh the menu.");
       if (bag.length && bag[0].ref !== meal.ref)
@@ -216,14 +220,22 @@ module.exports = async function shop(d, user, business) {
         else bag.splice(d.index, 1);
       } else {
         if (!bag.length) return bad("Your bag is empty.");
-        const meals = await query(
-          "SELECT m.id,m.revision FROM meals m JOIN owners o ON o.ref=m.ref WHERE m.id=ANY($1::int[]) AND m.available AND o.approved=1 FOR SHARE OF m,o",
-          bag.map((x) => x.id),
-        );
+        const test = bag[0].id < 0;
+        const meals = test
+          ? samples
+          : await query(
+              "SELECT m.id,m.revision FROM meals m JOIN owners o ON o.ref=m.ref WHERE m.id=ANY($1::int[]) AND m.available AND o.approved=1 FOR SHARE OF m,o",
+              bag.map((x) => x.id),
+            );
         if (
           bag.some(
             (x) =>
-              !meals.some((m) => m.id === x.id && m.revision === x.revision),
+              !meals.some(
+                (m) =>
+                  m.id === x.id &&
+                  m.revision === x.revision &&
+                  (!test || m.ref === bag[0].ref),
+              ),
           )
         )
           return bad(
@@ -231,7 +243,9 @@ module.exports = async function shop(d, user, business) {
           );
         const total = bag.reduce((n, x) => n + x.qty * x.unit, 0);
         const [order] = await query(
-          "INSERT INTO food_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+          test
+            ? "INSERT INTO sample_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING -id AS id"
+            : "INSERT INTO food_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
           uid,
           bag[0].ref,
           bag[0].restaurant,

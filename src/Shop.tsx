@@ -1,3 +1,5 @@
+import sampleMeals from "../sample-meals.json";
+import { createPortal } from "react-dom";
 import {
   useEffect,
   useState,
@@ -55,13 +57,13 @@ export const Food = createContext<{ meals?: Meal[]; error: string }>({
   error: "",
 });
 export function FoodProvider({ children }: { children: ReactNode }) {
-  const [meals, set] = useState<Meal[]>(),
+  const [meals, set] = useState<Meal[]>(sampleMeals),
     [error, fail] = useState("");
   useEffect(() => {
     let live = true;
     shop<{ meals: Meal[] }>("menu")
       .then((r) => {
-        if (live) set(r.meals);
+        if (live) set([...r.meals, ...sampleMeals]);
       })
       .catch(() => {
         if (live) fail("Menu unavailable. Reload to try again.");
@@ -108,11 +110,11 @@ export function BagButton() {
 }
 function Buy({
   meal: m,
-  video = false,
+
   auto = false,
 }: {
   meal: Meal;
-  video?: boolean;
+
   auto?: boolean;
 }) {
   const { user } = useContext(Customer);
@@ -121,96 +123,124 @@ function Buy({
     [extras, pick] = useState<number[]>([]),
     [done, added] = useState(false);
   const unit = m.price + extras.reduce((n, i) => n + m.extras[i].price, 0);
+
+  const [shown, show] = useState(auto);
   function open() {
     pick([]);
     set(1);
     added(false);
-    modal.current?.showModal();
+    show(true);
   }
   useEffect(() => {
-    if (auto) {
-      open();
-      history.replaceState(history.state, "", "/orders");
+    if (shown) {
+      modal.current?.showModal();
+      if (auto) history.replaceState(history.state, "", "/orders");
     }
-  }, [auto]);
+  }, [shown, auto]);
   return (
     <>
-      <button className={video ? "order-video" : "buy-meal"} onClick={open}>
-        <Icon name="Orders" />
-        <span>{video ? "Order " + m.name : "Add to bag"}</span>
-        {video && <b>{money(m.price)}</b>}
-      </button>
-      <dialog
-        ref={modal}
-        className="campaign-modal dish-modal"
-        aria-label={m.name}
-      >
-        <div className="modal-head">
-          <h2>{done ? "Added to bag" : m.name}</h2>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={() => modal.current?.close()}
-          />
-        </div>
-        {done ? (
-          <div className="dish-body">
-            <p>
-              {qty} × {m.name} · {money(qty * unit)}
-            </p>
-            <a className="pill" href="/orders">
-              Review bag →
-            </a>
-            <button className="dismiss" onClick={() => modal.current?.close()}>
-              Keep browsing
-            </button>
-          </div>
-        ) : (
-          <Form
-            submit={async () => {
-              const r = await shop<Bag>("add", {
-                id: m.id,
-                revision: m.revision,
-                qty,
-                extras,
-              });
-              sync(r.bag);
-              added(true);
-            }}
+      {!auto && (
+        <button
+          type="button"
+          className="meal-plus"
+          aria-label={"Add " + m.name + " to bag"}
+          title={"Add " + m.name + " · " + money(m.price)}
+          onClick={open}
+        >
+          <svg
+            width="22"
+            height="22"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            aria-hidden="true"
           >
-            <strong>
-              {m.restaurant} · {money(m.price)}
-            </strong>
-            <p>{m.description}</p>
-            {m.extras.length > 0 && <h3>Extras per portion</h3>}
-            {m.extras.map((x, i) => (
-              <label className="extra" key={i}>
-                <input
-                  type="checkbox"
-                  checked={extras.includes(i)}
-                  onChange={(e) =>
-                    pick(
-                      e.target.checked
-                        ? [...extras, i]
-                        : extras.filter((v) => v !== i),
-                    )
-                  }
-                />
-                {x.name}
-                <b>+{money(x.price)}</b>
-              </label>
-            ))}
-            <Stepper qty={qty} change={set} />
-            {user ? (
-              <button>Add to bag · {money(unit * qty)}</button>
+            <path d="M5 12h14M12 5v14" />
+          </svg>
+        </button>
+      )}
+      {shown &&
+        createPortal(
+          <dialog
+            onClose={() => show(false)}
+            ref={modal}
+            className="campaign-modal dish-modal"
+            aria-label={m.name}
+          >
+            <div className="modal-head">
+              <h2>{done ? "Added to bag" : m.name}</h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => modal.current?.close()}
+              />
+            </div>
+            {done ? (
+              <div className="dish-body">
+                <p>
+                  {qty} × {m.name} · {money(qty * unit)}
+                </p>
+                <a className="pill" href="/orders">
+                  Review bag →
+                </a>
+                <button
+                  className="dismiss"
+                  onClick={() => modal.current?.close()}
+                >
+                  Keep browsing
+                </button>
+              </div>
             ) : (
-              <a className="pill" href={"/profile?dish=" + m.id}>
-                Sign in to order
-              </a>
+              <Form
+                submit={async () => {
+                  const r = await shop<Bag>("add", {
+                    id: m.id,
+                    revision: m.revision,
+                    qty,
+                    extras,
+                  });
+                  sync(r.bag);
+                  added(true);
+                }}
+              >
+                <strong>
+                  {m.restaurant} · {money(m.price)}
+                  {m.id < 0 ? " · Sample meal" : ""}
+                </strong>
+                <p>{m.description}</p>
+                {m.extras.length > 0 && <h3>Extras per portion</h3>}
+                {m.extras.map((x, i) => (
+                  <label className="extra" key={i}>
+                    <input
+                      type="checkbox"
+                      checked={extras.includes(i)}
+                      onChange={(e) =>
+                        pick(
+                          e.target.checked
+                            ? [...extras, i]
+                            : extras.filter((v) => v !== i),
+                        )
+                      }
+                    />
+                    {x.name}
+                    <b>+{money(x.price)}</b>
+                  </label>
+                ))}
+                <Stepper qty={qty} change={set} />
+                {user ? (
+                  <button>Add to bag · {money(unit * qty)}</button>
+                ) : (
+                  <a className="pill" href={"/profile?dish=" + m.id}>
+                    Sign in to order
+                  </a>
+                )}
+              </Form>
             )}
-          </Form>
+          </dialog>,
+          document.body,
         )}
-      </dialog>
     </>
   );
 }
@@ -245,7 +275,7 @@ function Stepper({
 }
 export function VideoOrder({ id, store }: { id: number; store: string }) {
   const m = useContext(Food).meals?.find((x) => x.id === id && x.ref === store);
-  return m ? <Buy meal={m} video /> : null;
+  return m ? <Buy meal={m} /> : null;
 }
 export function Menu({
   store,
@@ -260,7 +290,7 @@ export function Menu({
 }) {
   const { meals, error } = useContext(Food);
   const [filter, choose] = useState("");
-  if (store?.startsWith("sample-")) return null;
+
   const dishes = meals?.filter(
     (m) =>
       (!store || m.ref === store) &&
@@ -276,9 +306,8 @@ export function Menu({
   return (
     <section className="shop-menu">
       <h2>{store ? "Menu" : "Available meals"}</h2>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !visible ? (
+      {error && <p role="alert">{error}</p>}
+      {!visible ? (
         <Pending />
       ) : (
         <>
@@ -302,17 +331,14 @@ export function Menu({
               ))}
             </div>
           )}
-          {!visible.length && (
-            <p>
-              {meals?.length
-                ? "No available meals match this selection."
-                : "No live menus yet. Sample dishes are for browsing only."}
-            </p>
-          )}
+          {!visible.length && <p>No available meals match this selection.</p>}
           <div className="dish-grid">
             {visible.map((m) => (
               <article key={m.id}>
-                <div className="eyebrow">{m.category}</div>
+                <div className="eyebrow">
+                  {m.category}
+                  {m.id < 0 ? " · Sample" : ""}
+                </div>
                 <h3>{m.name}</h3>
                 {!store && (
                   <a href={menuPath(m.ref)}>
@@ -358,7 +384,7 @@ function Ticket({
     <article>
       <div className="food-line">
         <strong>
-          #{o.id} · {o.restaurant}
+          {o.id < 0 ? "Test #" + Math.abs(o.id) : "#" + o.id} · {o.restaurant}
         </strong>
         <b>{o.status}</b>
       </div>
@@ -369,7 +395,9 @@ function Ticket({
       <p>{o.notes}</p>
       <strong>Food subtotal · {money(Number(o.total))}</strong>
       <p>
-        Unpaid · Delivery unavailable.{" "}
+        {o.id < 0
+          ? "Test only. No payment or delivery."
+          : "Unpaid · Delivery unavailable."}{" "}
         {refId
           ? "Do not prepare food until payment and dispatch are enabled."
           : "No rider has been booked."}
@@ -404,7 +432,9 @@ function Ticket({
 export function Orders() {
   const { user } = useContext(Customer);
   const { meals, error: menuError } = useContext(Food);
-  const dish = Number(new URLSearchParams(location.search).get("dish"));
+  const [dish] = useState(() =>
+    Number(new URLSearchParams(location.search).get("dish")),
+  );
   const chosen = meals?.find((m) => m.id === dish);
   const [bag, set] = useState<Bag>(),
     [orders, list] = useState<Order[]>(),
@@ -455,7 +485,11 @@ export function Orders() {
           {error} <a href="/orders">Reload</a>
         </p>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p className="order-confirmed" role="status">
+          {notice}
+        </p>
+      )}
       {user === null ? (
         <article>
           <p>Sign in to save your bag and track your orders.</p>
@@ -493,7 +527,13 @@ export function Orders() {
                   set(r);
                   sync(r.bag);
                   say(
-                    "Order request #" + r.id + " sent. No payment was taken.",
+                    r.id < 0
+                      ? "Sample checkout #" +
+                          Math.abs(r.id) +
+                          " complete. No payment or dispatch."
+                      : "Order request #" +
+                          r.id +
+                          " sent. No payment was taken.",
                   );
                   refresh();
                 }}
@@ -523,10 +563,15 @@ export function Orders() {
                     {money(bag.bag.reduce((n, l) => n + l.unit * l.qty, 0))}
                   </h3>
                   <p>
-                    Check availability with the restaurant. Payment and delivery
-                    are not available yet. This request won’t start preparation.
+                    {bag.bag[0].id < 0
+                      ? "Sample checkout only. No payment, restaurant notification or delivery."
+                      : "Check availability with the restaurant. Payment and delivery are not available yet. This request won’t start preparation."}
                   </p>
-                  <button>Send order request</button>
+                  <button>
+                    {bag.bag[0].id < 0
+                      ? "Complete sample checkout"
+                      : "Send order request"}
+                  </button>
                 </fieldset>
               </Form>
             </article>

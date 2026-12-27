@@ -258,6 +258,31 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("checkout", { version: again.version }, 400);
     await shopping("quantity", { index: 0, qty: 0, version: again.version });
     await shopping("cancel", { id: request.id });
+    const sampleMeals = require("./sample-meals.json");
+    assert.equal(new Set(sampleMeals.map((m) => m.ref)).size, 6);
+    for (const m of sampleMeals) {
+      const line = { id: m.id, revision: 1, qty: 2, extras: [0] };
+      const testBag = await shopping("add", line);
+      await shopping(
+        "add",
+        { ...line, id: m.ref === "sample-0" ? -3 : -1 },
+        400,
+      );
+      const testOrder = await shopping("checkout", {
+        version: testBag.version,
+      });
+      assert.ok(testOrder.id < 0);
+      const receipt = (await shopping("history")).orders.find(
+        (o) => o.id === testOrder.id,
+      );
+      assert.equal(receipt.status, "Sample checkout");
+      assert.equal(Number(receipt.total), 2 * (m.price + m.extras[0].price));
+      assert.equal(receipt.items[0].name, m.name);
+    }
+    assert.equal(
+      (await db.query("SELECT count(*)::int AS n FROM food_orders")).rows[0].n,
+      1,
+    );
 
     assert.equal((await call("profile")).user.entries[0].status, "Approved");
     await call("logout");

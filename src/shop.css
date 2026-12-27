@@ -97,9 +97,7 @@ header .bag-link {
 .dish-grid footer,
 .food-line,
 .stepper,
-.dish-modal .extra,
-.dish-grid .buy-meal,
-.order-video {
+.dish-modal .extra {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -114,41 +112,11 @@ header .bag-link {
   padding-top: 14px;
   border-top: 1px solid var(--line);
 }
-.dish-grid .buy-meal,
 .food-line .dismiss {
   margin: 0;
   width: auto;
   padding: 12px 16px;
   font-size: 14px;
-}
-.reel .order-video {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 102px;
-  z-index: 2;
-  max-width: 92%;
-  width: max-content;
-  margin: 0;
-  padding: 12px 16px;
-  background: var(--lime);
-  color: var(--ink);
-  border-radius: 30px;
-  font-size: 14px;
-  box-shadow: 0 3px 20px #160e2b33;
-}
-.order-video span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.order-video svg,
-.order-video b {
-  flex: none;
-}
-.watch-dialog .social-player:has(+ .order-video),
-.social-player:has(+ .order-video) {
-  padding-bottom: 166px;
 }
 .dish-modal {
   color: var(--ink);
@@ -233,7 +201,7 @@ header .bag-link {
 .commerce .dismiss {
   color: var(--ink);
 }
-.commerce [role="status"] {
+.commerce .order-confirmed {
   background: var(--lime);
   padding: 14px;
   border-radius: 18px;
@@ -247,4 +215,63 @@ header .bag-link {
 .sk-count small {
   font-size: 13px;
   font-weight: 600;
+}
+
+.clip-item {
+  position: relative;
+  min-width: 0;
+}
+.clip-item button.clip-card {
+  width: 100%;
+}
+.clip-corner {
+  pointer-events: none;
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 2/3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: clamp(5px, 1vw, 12px);
+}
+button.meal-plus {
+  display: grid;
+  place-items: center;
+  background: var(--lime);
+  color: var(--ink);
+  border: 0;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px #25172d22;
+  pointer-events: auto;
+}
+button.meal-plus:hover {
+  background: var(--ink);
+  color: var(--lime);
+}
+.foods .meal-plus {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+}
+.clip-corner .meal-plus {
+  width: clamp(33px, 4vw, 44px);
+  height: clamp(33px, 4vw, 44px);
+}
+.reelbar .meal-plus {
+  width: 42px;
+  height: 42px;
+}
+@media (max-width: 500px) {
+  .foods .meal-plus {
+    width: 36px;
+    height: 36px;
+    right: 12px;
+    top: 12px;
+  }
 }
