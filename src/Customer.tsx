@@ -219,10 +219,6 @@ function SocialProfile({ user }: { user: User }) {
           </article>
         ))}
       {tab === "Campaigns" && <ProfileCampaigns />}
-      <a className="profile-link" href="/orders">
-        <Icon name="Orders" />
-        Order history
-      </a>
       <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
         <div className="modal-head">
           <h2>Edit profile</h2>

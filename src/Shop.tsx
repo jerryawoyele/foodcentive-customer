@@ -279,11 +279,17 @@ export function VideoOrder({ id, store }: { id: number; store: string }) {
   return m ? <Buy meal={m} /> : null;
 }
 export function Menu({
+  heading,
+  preview,
+  children,
   store,
   search = "",
   category = "",
   sort = "",
 }: {
+  heading?: ReactNode;
+  preview?: (meal: Meal) => ReactNode;
+  children?: ReactNode;
   store?: string;
   search?: string;
   category?: string;
@@ -306,7 +312,7 @@ export function Menu({
   if (sort === "name") visible?.sort((a, b) => a.name.localeCompare(b.name));
   return (
     <section className="shop-menu">
-      <h2>{store ? "Menu" : "Available meals"}</h2>
+      {heading ?? <h2>Menu</h2>}
       {error && <p role="alert">{error}</p>}
       {!visible ? (
         <Pending />
@@ -332,10 +338,13 @@ export function Menu({
               ))}
             </div>
           )}
-          {!visible.length && <p>No available meals match this selection.</p>}
+          {!children && !visible.length && (
+            <p>No available meals match this selection.</p>
+          )}
           <div className="dish-grid">
             {visible.map((m) => (
               <article key={m.id}>
+                {preview?.(m)}
                 <div className="eyebrow">
                   {m.category}
                   {m.id < 0 ? " · Sample" : ""}
@@ -353,6 +362,7 @@ export function Menu({
                 </footer>
               </article>
             ))}
+            {children}
           </div>
         </>
       )}

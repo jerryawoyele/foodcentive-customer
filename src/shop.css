@@ -347,3 +347,37 @@ button.meal-plus:hover {
     gap: 14px;
   }
 }
+
+.dish-grid .meal-watch {
+  display: grid;
+  width: 100%;
+  background: var(--ink);
+  color: white;
+  border-radius: 16px;
+  padding: 0;
+  margin: 0 0 14px;
+  overflow: hidden;
+  text-align: left;
+}
+.meal-watch img,
+.meal-watch span {
+  grid-area: 1/1;
+}
+.meal-watch img {
+  width: 100%;
+  height: 155px;
+  object-fit: cover;
+}
+.meal-watch span {
+  justify-self: start;
+  align-self: end;
+  margin: 10px;
+  background: #25172de0;
+  padding: 8px 12px;
+  border-radius: 18px;
+  font-size: 13px;
+}
+.meal-watch:hover span {
+  background: var(--lime);
+  color: var(--ink);
+}

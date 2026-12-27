@@ -477,7 +477,9 @@ function useViewer(items: Story[]) {
         ref={viewer}
         className="watch-dialog"
         aria-label="Video viewer"
-        onClose={() => pick(null)}
+        onClose={(event) => {
+          if (event.target === event.currentTarget) pick(null);
+        }}
       >
         <button
           className="exit-player"
@@ -494,6 +496,55 @@ function useViewer(items: Story[]) {
       </dialog>
     ),
   };
+}
+function DiscoverMeals({
+  items,
+  ...options
+}: {
+  items: Story[];
+  search: string;
+  category: string;
+  sort: string;
+  heading: React.ReactNode;
+}) {
+  const { open, dialog } = useViewer(items);
+  const { meals } = useContext(Food);
+  const linked = (story: Story, meal: { id: number; ref: string }) =>
+    story.meal === meal.id && story.ref === meal.ref;
+  const standalone = items.filter((s) => !meals?.some((m) => linked(s, m)));
+  function watch(s: Story) {
+    return (
+      <button
+        key={key(s)}
+        className="meal-watch"
+        onClick={() => open(items.indexOf(s))}
+        aria-label={"Watch " + s.title}
+      >
+        {!s.url && <img src={photo(s)} alt="" loading="lazy" />}
+        <span>▶ {s.url ? s.title : "Watch video"}</span>
+      </button>
+    );
+  }
+  return (
+    <>
+      <Menu
+        {...options}
+        preview={(m) => items.filter((s) => linked(s, m)).map(watch)}
+      >
+        {standalone.length > 0 &&
+          standalone.map((s) => (
+            <article key={key(s)}>
+              {watch(s)}
+              <a href={storeLink(s)}>
+                {s.restaurant} · {s.area}
+              </a>
+              <Heart story={key(s)} />
+            </article>
+          ))}
+      </Menu>
+      {dialog}
+    </>
+  );
 }
 function Foods({ items }: { items: Story[] }) {
   const { open, dialog } = useViewer(items);
@@ -746,7 +797,7 @@ export function VideoGrid({
                 <strong>{s.title}</strong>
                 <small>{s.status || s.restaurant}</small>
               </button>
-              {s.meal && (
+              {profile && s.meal && (
                 <div className="clip-corner">
                   <VideoOrder id={s.meal} store={s.ref} />
                 </div>
@@ -846,6 +897,7 @@ export default function Browse({ discover }: { discover: boolean }) {
         <div className="directory">
           {controls}
           <Menu
+            heading={<h2>Meals & videos</h2>}
             search={search}
             category={category ? categories[category] : ""}
             sort={sort}
@@ -968,11 +1020,27 @@ export default function Browse({ discover }: { discover: boolean }) {
       ) : (
         <>
           {controls}
-          <Menu
+          <DiscoverMeals
+            items={meals}
             search={search}
             category={category ? categories[category] : ""}
             sort={sort}
-          />{" "}
+            heading={
+              <div className="sort">
+                <h2>Meals & videos</h2>
+                <Choice
+                  label="Sort meals"
+                  value={sort}
+                  choose={setSort}
+                  options={[
+                    ["", "Trending"],
+                    ["price", "Lowest price"],
+                    ["name", "A–Z"],
+                  ]}
+                />
+              </div>
+            }
+          />
           <h2>
             Restaurants <span className="count">{restaurants.length}</span>
           </h2>
@@ -1021,21 +1089,25 @@ export default function Browse({ discover }: { discover: boolean }) {
         </>
       )}
       {store && <Menu store={store.ref} sort={sort} />}
-      <div className="sort">
-        <h2>{store ? "Video reviews" : "Popular foods"}</h2>
-        <Choice
-          label="Sort meals"
-          value={sort}
-          choose={setSort}
-          options={[
-            ["", "Trending"],
-            ["price", "Lowest price"],
-            ["name", "A–Z"],
-          ]}
-        />
-      </div>
-      <Foods items={meals} />
-      {!meals.length && <p>No videos available yet.</p>}
+      {store && (
+        <>
+          <div className="sort">
+            <h2>Video reviews</h2>
+            <Choice
+              label="Sort meals"
+              value={sort}
+              choose={setSort}
+              options={[
+                ["", "Trending"],
+                ["price", "Lowest price"],
+                ["name", "A–Z"],
+              ]}
+            />
+          </div>
+          <Foods items={meals} />
+          {!meals.length && <p>No videos available yet.</p>}
+        </>
+      )}
     </div>
   );
 }
