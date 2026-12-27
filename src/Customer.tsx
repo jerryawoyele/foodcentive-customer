@@ -1,17 +1,15 @@
 import { ProfileClips } from "./Browse";
-import { lazy, Suspense } from "react";
-const ProfileCampaigns = lazy(() =>
-  import("./Join").then((m) => ({ default: m.ProfileCampaigns })),
-);
+import { ProfileCampaigns } from "./Join";
 import { areaLabel } from "./Area";
 import Settings from "./Settings";
 import EmailSignIn from "./EmailSignIn";
-import { TabSkeleton, PageSkeleton } from "./ui";
+import { PageSkeleton } from "./ui";
 import { createContext, useEffect, useRef, useState, useContext } from "react";
 import GoogleSignIn from "./GoogleSignIn";
 import { api, Form, Icon } from "./ui";
 export type User = {
   owned: number[];
+  bagCount: number;
   autoplay: boolean;
   motion: boolean;
   id: number;
@@ -85,7 +83,7 @@ export function Profile() {
     return location.pathname === "/settings" ? (
       <PageSkeleton kind="settings" />
     ) : (
-      <PageSkeleton kind="profile"/>
+      <PageSkeleton kind="profile" />
     );
   if (user && location.pathname === "/settings")
     return <Settings user={user} />;
@@ -220,11 +218,11 @@ function SocialProfile({ user }: { user: User }) {
             <a href="/">Explore Trending →</a>
           </article>
         ))}
-      {tab === "Campaigns" && (
-        <Suspense fallback={<TabSkeleton campaign />}>
-          <ProfileCampaigns />
-        </Suspense>
-      )}
+      {tab === "Campaigns" && <ProfileCampaigns />}
+      <a className="profile-link" href="/orders">
+        <Icon name="Orders" />
+        Order history
+      </a>
       <dialog ref={editor} aria-label="Edit profile" className="campaign-modal">
         <div className="modal-head">
           <h2>Edit profile</h2>

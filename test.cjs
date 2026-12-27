@@ -203,6 +203,62 @@ server.listen(0, "127.0.0.1", async () => {
     await call("review", { ...review, ref: reference });
     cookie = dinerCookie;
     assert.equal((await call("browse")).stories.length, 1);
+    const shopping = (op, data = {}, code = 200) =>
+      call("shop", { op, ...data }, "", code);
+    const dish = {
+      ref: reference,
+      name: "Jollof",
+      category: "Rice",
+      price: 3000,
+      extras: [{ name: "Egg", price: 500 }],
+      available: true,
+    };
+    await shopping("save", dish, 400);
+    cookie = manager;
+    const meal = (await shopping("save", dish)).id;
+    await shopping("link", { ref: reference, id: review.id, meal });
+    assert.equal((await call("browse")).stories[0].meal, meal);
+    cookie = dinerCookie;
+    await shopping("manage", { ref: reference }, 400);
+    await shopping("add", { id: meal, revision: 1, qty: 2, extras: [2] }, 400);
+    const bag = await shopping("add", {
+      id: meal,
+      revision: 1,
+      qty: 2,
+      extras: [0],
+      price: 1,
+    });
+    assert.equal(bag.bag[0].unit, 3500);
+    const request = await shopping("checkout", {
+      version: bag.version,
+      total: 1,
+    });
+    await shopping("checkout", { version: bag.version }, 400);
+    assert.equal(Number((await shopping("history")).orders[0].total), 7000);
+    assert.equal((await shopping("cart")).bag.length, 0);
+    const again = await shopping("add", {
+      id: meal,
+      revision: 1,
+      qty: 1,
+      extras: [],
+    });
+    cookie = manager;
+    await shopping("respond", {
+      ref: reference,
+      id: request.id,
+      status: "Available",
+    });
+    await shopping("save", {
+      ...dish,
+      id: meal,
+      revision: 1,
+      available: false,
+    });
+    cookie = dinerCookie;
+    await shopping("checkout", { version: again.version }, 400);
+    await shopping("quantity", { index: 0, qty: 0, version: again.version });
+    await shopping("cancel", { id: request.id });
+
     assert.equal((await call("profile")).user.entries[0].status, "Approved");
     await call("logout");
     cookie = adminCookie;

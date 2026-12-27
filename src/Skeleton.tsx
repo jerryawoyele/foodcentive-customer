@@ -67,8 +67,8 @@ function ProfileShell() {
         <Bar shape="manage-shape" />
         <article className="sk-login">
           <Bar shape="circle" />
-          <Bar shape="heading" />
-          <Bar />
+          <h1>Your profile</h1>
+          <p>Sign in to set your area, like videos and join campaigns.</p>
           <Bar shape="field" />
           <Bar shape="field" />
           <Bar shape="field" />
@@ -90,10 +90,10 @@ function ProfileShell() {
         <Bar shape="name" />
         <Bar shape="short" />
         <div className="counts">
-          {[1, 2, 3].map((i) => (
+          {["Videos", "Campaigns", "Liked"].map((i) => (
             <div className="sk-count" key={i}>
               <Bar />
-              <Bar />
+              <small>{i}</small>
             </div>
           ))}
         </div>
@@ -194,12 +194,24 @@ function Layout({ kind }: { kind: Page }) {
       return (
         <div className="campaign-page">
           <div className="campaign-nav">
-            <Bar shape="back" />
+            <a
+              className="back-link"
+              href={
+                new URLSearchParams(location.search).get("from") === "profile"
+                  ? "/profile#campaigns"
+                  : "/campaigns" + location.search
+              }
+            >
+              ← Back to campaigns
+            </a>
             <Bar shape="pill-shape" />
           </div>
           <Hero />
           <div className="campaign-columns">
-            <Panel />
+            <article>
+              <h2>Brief and reward terms</h2>
+              <Lines />
+            </article>
             <Panel form />
           </div>
         </div>
@@ -207,8 +219,10 @@ function Layout({ kind }: { kind: Page }) {
     case "settings":
       return (
         <div className="column settings">
-          <Bar shape="back" />
-          <Bar shape="title" />
+          <a className="back-link" href="/profile">
+            ← Profile
+          </a>
+          <h1>Account settings</h1>
           <Panel form />
           <Panel form />
           <Panel />
@@ -218,7 +232,10 @@ function Layout({ kind }: { kind: Page }) {
       return (
         <div className="admin">
           <div className="admin-title">
-            <Lines />
+            <div>
+              <div className="eyebrow">FoodCentive · Admin</div>
+              <h1>Dashboard</h1>
+            </div>
             <Bar shape="circle" />
           </div>
           <div className="admin-tabs">
@@ -237,7 +254,15 @@ function Layout({ kind }: { kind: Page }) {
     case "workspace":
       return (
         <div className="column">
-          <Hero />
+          <section className="banner">
+            <div className="eyebrow">Restaurant workspace</div>
+            <h1>
+              {location.pathname === "/restaurant-campaigns"
+                ? "Campaigns"
+                : "Dashboard"}
+            </h1>
+            <Lines />
+          </section>
           <Panel />
           <Panel />
         </div>
@@ -245,7 +270,10 @@ function Layout({ kind }: { kind: Page }) {
     case "restaurant":
       return (
         <div className="column">
-          <Hero />
+          <section className="banner">
+            <div className="eyebrow">Restaurant profile</div>
+            <Lines />
+          </section>
           <Bar shape="manage-shape" />
           <Bar shape="manage-shape" />
         </div>

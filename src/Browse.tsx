@@ -1,3 +1,4 @@
+import { VideoOrder, Menu, Food } from "./Shop";
 import Choice from "./Choice";
 import { TabSkeleton, PageSkeleton } from "./ui";
 import {
@@ -12,6 +13,7 @@ import { api, Icon } from "./ui";
 type Store = { ref: string; restaurant: string; area: string };
 type Story = Store & {
   campaign?: number;
+  meal?: number;
   status?: string;
   has_artwork?: boolean;
   id: number;
@@ -56,7 +58,7 @@ const samples = [
     "Avocado Chicken Bowl",
   ][id],
 }));
-const categories = [
+const defaults = [
   "All meals",
   "Rice",
   "Burgers",
@@ -153,6 +155,9 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           <span className="timeline" aria-hidden="true" />
         </>
       )}
+      {active && s.meal && !details ? (
+        <VideoOrder id={s.meal} store={s.ref} />
+      ) : null}
       <div className="reelbar">
         {details && (
           <div className="more">
@@ -262,6 +267,8 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     const el = reels.current;
     if (!el) return;
     const nested = (target: EventTarget | null) => {
+      if (target instanceof Element && target.closest(".dish-modal"))
+        return true;
       const panel =
         target instanceof Element ? target.closest(".reelbar") : null;
       return panel && panel.scrollHeight > panel.clientHeight;
@@ -795,6 +802,39 @@ export default function Browse({ discover }: { discover: boolean }) {
       .then(setCatalog)
       .catch(() => setFailed(true));
   }, []);
+  const { meals: live } = useContext(Food);
+  const categories = [
+    ...new Set([...defaults, ...(live || []).map((m) => m.category)]),
+  ];
+  const controls = (
+    <>
+      {" "}
+      <div className="discovery-top">
+        <h1>Discover</h1>
+        <div className="search">
+          <Icon name="Search" />
+          <input
+            type="search"
+            aria-label="Search by location, meal or restaurant"
+            placeholder="Area, meal or restaurant"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="chips">
+        {categories.map((c, i) => (
+          <button
+            key={c}
+            aria-pressed={category === i}
+            onClick={() => setCategory(i)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+    </>
+  );
   if (failed)
     return (
       <p role="alert">
@@ -803,9 +843,25 @@ export default function Browse({ discover }: { discover: boolean }) {
     );
   if (!catalog || (query.has("liked") && user === undefined))
     return discover ? (
-      <PageSkeleton kind="discover" />
+      query.has("restaurant") ? (
+        <PageSkeleton kind="discover" />
+      ) : (
+        <div className="directory">
+          {controls}
+          <Menu
+            search={search}
+            category={category ? categories[category] : ""}
+            sort={sort}
+          />
+          <h2>Restaurants</h2>
+          <div className="shop-pending">
+            <span />
+            <span />
+          </div>
+        </div>
+      )
     ) : query.has("story") ? (
-      <PageSkeleton kind="video"/>
+      <PageSkeleton kind="video" />
     ) : (
       <div className="clip-grid" role="status" aria-label="Loading videos">
         {Array.from({ length: 6 }, (_, i) => (
@@ -859,12 +915,21 @@ export default function Browse({ discover }: { discover: boolean }) {
     [
       s.restaurant,
       s.area,
+      ...(live || [])
+        .filter((m) => m.ref === s.ref)
+        .map((m) => m.name + " " + m.category),
       ...stories.filter((x) => x.ref === s.ref).map((x) => x.title),
     ]
       .join(" ")
       .toLowerCase()
       .includes(search.trim().toLowerCase()) &&
-    (!category || s.ref === "sample-" + (category - 1));
+    (!category ||
+      s.ref === "sample-" + (category - 1) ||
+      live?.some(
+        (m) =>
+          m.ref === s.ref &&
+          m.category.toLowerCase().includes(categories[category].toLowerCase()),
+      ));
   const restaurants = stores.filter(match);
   const meals = stories.filter(
     (s) => (!store || s.ref === store.ref) && match(s),
@@ -905,30 +970,12 @@ export default function Browse({ discover }: { discover: boolean }) {
         </section>
       ) : (
         <>
-          <div className="discovery-top">
-            <h1>Discover</h1>
-            <div className="search">
-              <Icon name="Search" />
-              <input
-                type="search"
-                aria-label="Search by location, meal or restaurant"
-                placeholder="Area, meal or restaurant"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="chips">
-            {categories.map((c, i) => (
-              <button
-                key={c}
-                aria-pressed={category === i}
-                onClick={() => setCategory(i)}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+          {controls}
+          <Menu
+            search={search}
+            category={category ? categories[category] : ""}
+            sort={sort}
+          />{" "}
           <h2>
             Restaurants <span className="count">{restaurants.length}</span>
           </h2>
@@ -976,6 +1023,7 @@ export default function Browse({ discover }: { discover: boolean }) {
           )}
         </>
       )}
+      {store && <Menu store={store.ref} sort={sort} />}
       <div className="sort">
         <h2>{store ? "Video reviews" : "Popular foods"}</h2>
         <Choice

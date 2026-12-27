@@ -1,0 +1,256 @@
+const { db, many, one } = require("./database.cjs");
+const bad = (error) => ({ error });
+const str = (v, max) =>
+  typeof v === "string" && v.trim().length <= max ? v.trim() : "";
+const valid = (n, max = 1000000) =>
+  Number.isSafeInteger(n) && n > 0 && n <= max;
+const columns =
+  "m.id,m.ref,m.name,m.category,m.description,m.price,m.extras,m.available,m.revision,a.restaurant,a.area";
+const menu =
+  " FROM meals m JOIN owners o ON o.ref=m.ref JOIN applications a ON a.reference=m.ref ";
+const base = "SELECT " + columns + menu;
+const orderFields = "id,ref,restaurant,items,total,status,created,notes";
+// Serialize a customer's cart changes and snapshot prices with the order in one transaction.
+async function transaction(work) {
+  if (db.transaction) return db.transaction(work);
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+module.exports = async function shop(d, user, business) {
+  const { op, id, ref } = d;
+  if (op === "menu")
+    return {
+      meals: await many(
+        base + " WHERE o.approved=1 AND m.available ORDER BY m.category,m.name",
+      ),
+    };
+  if (!user) return bad("Sign in to continue.");
+  const uid = user.id;
+  if (["manage", "save", "link", "respond"].includes(op)) {
+    if (
+      !business ||
+      !str(ref, 100) ||
+      !(await one(
+        "SELECT ref FROM owners WHERE manager=$1 AND ref=$2 AND approved=1",
+        uid,
+        ref,
+      ))
+    )
+      return bad("Choose an approved restaurant you manage.");
+    if (op === "manage")
+      return {
+        meals: await many(base + " WHERE m.ref=$1 ORDER BY m.id DESC", ref),
+        videos: await many(
+          "SELECT e.id,e.url,c.title,e.meal FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON c.id=r.campaign WHERE c.ref=$1 AND e.status='Approved' ORDER BY e.id DESC",
+          ref,
+        ),
+        orders: await many(
+          "SELECT " +
+            orderFields +
+            " FROM food_orders WHERE ref=$1 ORDER BY id DESC",
+          ref,
+        ),
+      };
+    if (op === "save") {
+      const name = str(d.name, 80),
+        category = str(d.category, 48),
+        description = str(d.description, 350);
+      if (
+        !name ||
+        !category ||
+        !valid(d.price) ||
+        typeof d.available !== "boolean" ||
+        !Array.isArray(d.extras) ||
+        d.extras.length > 8 ||
+        d.extras.some((x) => !str(x?.name, 40) || !valid(x.price)) ||
+        new Set(d.extras.map((x) => x.name.trim().toLowerCase())).size !==
+          d.extras.length
+      )
+        return bad(
+          "Enter a dish, category and whole naira prices. Use up to eight unique extras.",
+        );
+      const params = [
+        ref,
+        name,
+        category,
+        description,
+        d.price,
+        JSON.stringify(
+          d.extras.map((x) => ({ name: x.name.trim(), price: x.price })),
+        ),
+        d.available,
+      ];
+      if (id === undefined)
+        return one(
+          "INSERT INTO meals(ref,name,category,description,price,extras,available) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
+          ...params,
+        );
+      return (
+        (valid(id, 2147483647) &&
+          valid(d.revision, 2147483647) &&
+          (await one(
+            "UPDATE meals SET name=$2,category=$3,description=$4,price=$5,extras=$6,available=$7,revision=revision+1 WHERE ref=$1 AND id=$8 AND revision=$9 RETURNING id",
+            ...params,
+            id,
+            d.revision,
+          ))) ||
+        bad("Menu changed. Refresh and try again.")
+      );
+    }
+    if (op === "link")
+      return (
+        (valid(id, 2147483647) &&
+          (d.meal === null || valid(d.meal, 2147483647)) &&
+          (await one(
+            "UPDATE entries e SET meal=$1 FROM receipts r JOIN campaigns c ON c.id=r.campaign WHERE e.id=$2 AND e.code=r.code AND c.ref=$3 AND e.status='Approved' AND ($1::int IS NULL OR EXISTS (SELECT 1 FROM meals WHERE id=$1 AND ref=$3)) RETURNING e.id",
+            d.meal,
+            id,
+            ref,
+          ))) ||
+        bad("Choose a video and meal from this restaurant.")
+      );
+    if (!["Available", "Declined"].includes(d.status) || !valid(id, 2147483647))
+      return bad("Invalid response.");
+    return (
+      (await one(
+        "UPDATE food_orders SET status=$1 WHERE id=$2 AND ref=$3 AND status='Requested' RETURNING id",
+        d.status,
+        id,
+        ref,
+      )) || bad("Order already updated.")
+    );
+  }
+  if (op === "history")
+    return {
+      orders: await many(
+        "SELECT " +
+          orderFields +
+          " FROM food_orders WHERE customer=$1 ORDER BY id DESC",
+        uid,
+      ),
+    };
+  if (op === "cancel")
+    return (
+      (valid(id, 2147483647) &&
+        (await one(
+          "UPDATE food_orders SET status='Cancelled' WHERE id=$1 AND customer=$2 AND status IN ('Requested','Available') RETURNING id",
+          id,
+          uid,
+        ))) ||
+      bad("Order cannot be cancelled.")
+    );
+  if (!["cart", "add", "quantity", "checkout"].includes(op))
+    return bad("Invalid shopping action.");
+  return transaction(async (tx) => {
+    const query = async (sql, ...args) => (await tx.query(sql, args)).rows;
+    const [customer] = await query(
+      "SELECT bag,bag_version FROM customers WHERE id=$1 AND NOT suspended FOR UPDATE",
+      uid,
+    );
+    if (!customer) return bad("Account unavailable.");
+    const { bag, bag_version: version } = customer;
+    if (op === "cart") return { bag, version };
+    if (op === "add") {
+      if (
+        !valid(id, 2147483647) ||
+        !valid(d.qty, 20) ||
+        !Array.isArray(d.extras) ||
+        d.extras.length > 8
+      )
+        return bad("Check your quantity and extras.");
+      const [meal] = await query(
+        base +
+          " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
+        id,
+      );
+      if (!meal || meal.revision !== d.revision)
+        return bad("Meal changed or unavailable. Refresh the menu.");
+      if (bag.length && bag[0].ref !== meal.ref)
+        return bad(
+          "Your bag contains another restaurant’s food. Finish or clear it first.",
+        );
+      const extras = meal.extras.filter((_, i) => d.extras.includes(i));
+      if (extras.length !== d.extras.length) return bad("Invalid extras.");
+      const unit = meal.price + extras.reduce((n, x) => n + x.price, 0);
+      const line = bag.find(
+        (x) =>
+          x.id === id &&
+          x.revision === meal.revision &&
+          JSON.stringify(x.extras) === JSON.stringify(extras),
+      );
+      if (line) line.qty += d.qty;
+      else
+        bag.push({
+          id,
+          revision: meal.revision,
+          ref: meal.ref,
+          restaurant: meal.restaurant,
+          name: meal.name,
+          unit,
+          extras,
+          qty: d.qty,
+        });
+      if (bag.length > 20 || line?.qty > 20)
+        return bad("Maximum 20 lines and 20 portions per line.");
+    } else {
+      if (version !== d.version)
+        return bad("Your bag changed. Refresh to see the latest items.");
+      if (op === "quantity") {
+        if (
+          !Number.isInteger(d.index) ||
+          !bag[d.index] ||
+          !(d.qty === 0 || valid(d.qty, 20))
+        )
+          return bad("Invalid quantity.");
+        if (d.qty) bag[d.index].qty = d.qty;
+        else bag.splice(d.index, 1);
+      } else {
+        if (!bag.length) return bad("Your bag is empty.");
+        const meals = await query(
+          "SELECT m.id,m.revision FROM meals m JOIN owners o ON o.ref=m.ref WHERE m.id=ANY($1::int[]) AND m.available AND o.approved=1 FOR SHARE OF m,o",
+          bag.map((x) => x.id),
+        );
+        if (
+          bag.some(
+            (x) =>
+              !meals.some((m) => m.id === x.id && m.revision === x.revision),
+          )
+        )
+          return bad(
+            "A meal changed or sold out. Remove it and choose again from the menu.",
+          );
+        const total = bag.reduce((n, x) => n + x.qty * x.unit, 0);
+        const [order] = await query(
+          "INSERT INTO food_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+          uid,
+          bag[0].ref,
+          bag[0].restaurant,
+          JSON.stringify(bag),
+          total,
+          str(d.notes, 250),
+        );
+        await query(
+          "UPDATE customers SET bag='[]',bag_version=bag_version+1 WHERE id=$1",
+          uid,
+        );
+        return { id: order.id, bag: [], version: version + 1 };
+      }
+    }
+    await query(
+      "UPDATE customers SET bag=$1,bag_version=bag_version+1 WHERE id=$2",
+      JSON.stringify(bag),
+      uid,
+    );
+    return { bag, version: version + 1 };
+  });
+};

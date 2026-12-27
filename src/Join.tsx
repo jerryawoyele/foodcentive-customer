@@ -47,7 +47,11 @@ export default function Join({ id }: { id?: string }) {
       .catch((e) => fail(String(e)));
   }, [user?.admin]);
   if (error) return <p role="alert">{error}</p>;
-  if (!list || user === undefined)
+  if (
+    id &&
+    (!list ||
+      (user === undefined && new URLSearchParams(location.search).has("from")))
+  )
     return <PageSkeleton kind={id ? "detail" : "campaigns"} />;
 
   const query = new URLSearchParams(location.search);
@@ -58,7 +62,7 @@ export default function Join({ id }: { id?: string }) {
     : filter === "All"
       ? ""
       : "?filter=" + filter;
-  const scoped = ref ? list.filter((c) => c.ref === ref) : list;
+  const scoped = ref ? (list || []).filter((c) => c.ref === ref) : list || [];
   if (id) {
     const c = scoped.find((item) => String(item.id) === id);
     const back = fromProfile ? "/profile#campaigns" : "/campaigns" + suffix;
@@ -131,7 +135,7 @@ export default function Join({ id }: { id?: string }) {
           <p>Pick a brief, check the reward and share your video.</p>
         </div>
         <div className="open-total">
-          <strong>{scoped.length}</strong> open now
+          <strong>{list ? scoped.length : "…"}</strong> open now
         </div>
       </section>
       {!ref && user?.admin && (
@@ -166,19 +170,23 @@ export default function Join({ id }: { id?: string }) {
           )}
         </div>
       )}
-      {!visible.length && (
-        <article>
-          {ref
-            ? "This restaurant has no active campaigns."
-            : filter === "Joined"
-              ? "You haven’t joined any open campaigns yet."
-              : "No active campaigns in this view."}{" "}
-          {!ref && filter !== "All" && (
-            <button className="dismiss" onClick={() => choose("All")}>
-              View all campaigns
-            </button>
-          )}
-        </article>
+      {!list || (filter === "Joined" && user === undefined) ? (
+        <TabSkeleton campaign />
+      ) : (
+        !visible.length && (
+          <article>
+            {ref
+              ? "This restaurant has no active campaigns."
+              : filter === "Joined"
+                ? "You haven’t joined any open campaigns yet."
+                : "No active campaigns in this view."}{" "}
+            {!ref && filter !== "All" && (
+              <button className="dismiss" onClick={() => choose("All")}>
+                View all campaigns
+              </button>
+            )}
+          </article>
+        )
       )}
       <CampaignCards visible={visible} suffix={suffix} />
     </div>

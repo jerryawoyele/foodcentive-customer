@@ -1,0 +1,250 @@
+header .bag-link {
+  flex: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--lime);
+  color: var(--ink);
+}
+.bag-link b {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  font-size: 11px;
+  line-height: 19px;
+  text-align: center;
+  min-width: 19px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: white;
+}
+@media (min-width: 761px) and (max-width: 1220px) {
+  header {
+    gap: 8px;
+    width: 96%;
+  }
+  header nav a {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  header nav a svg {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  header nav a {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 0;
+    font-size: clamp(10px, 2.8vw, 12px);
+  }
+  header .bag-link {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (max-width: 360px) {
+  header .area-pill {
+    padding-inline: 6px;
+  }
+  header .brand {
+    font-size: 19px;
+  }
+  header nav a {
+    font-size: 10px;
+  }
+}
+.shop-menu {
+  margin: 28px 0;
+}
+.shop-pending,
+.dish-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(285px, 100%), 1fr));
+}
+.shop-pending span {
+  display: block;
+  background: #ebe7e3;
+  min-height: 120px;
+  border-radius: 20px;
+  margin-block: 12px;
+}
+.dish-grid article {
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border-radius: 24px;
+  padding: 20px;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.dish-grid h3 {
+  font: 600 22px/1.18 system-ui;
+  letter-spacing: -0.04em;
+  margin: 9px 0;
+}
+.dish-grid p,
+.commerce p,
+.dish-modal p {
+  color: #65596c;
+  line-height: 1.55;
+}
+.dish-grid footer,
+.food-line,
+.stepper,
+.dish-modal .extra,
+.dish-grid .buy-meal,
+.order-video {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dish-grid footer,
+.food-line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.dish-grid footer {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.dish-grid .buy-meal,
+.food-line .dismiss {
+  margin: 0;
+  width: auto;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.reel .order-video {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 102px;
+  z-index: 2;
+  max-width: 92%;
+  width: max-content;
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--lime);
+  color: var(--ink);
+  border-radius: 30px;
+  font-size: 14px;
+  box-shadow: 0 3px 20px #160e2b33;
+}
+.order-video span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.order-video svg,
+.order-video b {
+  flex: none;
+}
+.watch-dialog .social-player:has(+ .order-video),
+.social-player:has(+ .order-video) {
+  padding-bottom: 166px;
+}
+.dish-modal {
+  color: var(--ink);
+  text-align: left;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.dish-body {
+  padding: 22px;
+}
+.dish-modal .extra {
+  margin: 14px 0;
+  cursor: pointer;
+}
+.dish-modal .extra input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.extra b {
+  margin-left: auto;
+}
+.stepper {
+  width: max-content;
+  padding: 4px;
+  border-radius: 30px;
+  background: #f2eff6;
+  margin: 12px 0;
+  gap: 16px;
+}
+.stepper button,
+.edit-extra button {
+  margin: 0;
+  padding: 0;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  font-size: 22px;
+  background: white;
+  color: var(--ink);
+}
+.stepper button:disabled {
+  opacity: 0.45;
+}
+.edit-extra {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 40px;
+  align-items: center;
+}
+.edit-extra input {
+  min-width: 0;
+}
+.food-line {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.food-line small {
+  display: block;
+  color: #65596c;
+}
+.commerce select {
+  width: 100%;
+  padding: 14px;
+  background: white;
+  color: inherit;
+  border: 1px solid var(--line);
+  font: inherit;
+  border-radius: 14px;
+  margin-block: 10px;
+}
+.commerce h1 {
+  font: normal clamp(44px, 6vw, 72px)/1 Georgia;
+  letter-spacing: -0.06em;
+  margin: 24px 0;
+}
+.commerce h2 {
+  margin-top: 26px;
+}
+.commerce .dismiss {
+  color: var(--ink);
+}
+.commerce [role="status"] {
+  background: var(--lime);
+  padding: 14px;
+  border-radius: 18px;
+  color: var(--ink);
+}
+
+.skeleton .back-link {
+  pointer-events: auto;
+}
+
+.sk-count small {
+  font-size: 13px;
+  font-weight: 600;
+}

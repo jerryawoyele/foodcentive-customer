@@ -152,6 +152,8 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Menu: "M4 4h16v16H4zM8 9h8M8 14h6",
+    Orders: "M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4",
     Refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4",
     Close: "M6 6l12 12M18 6 6 18",
     Gear: "M10 2h4l.8 2.5 2 .9 2.4-1 2.2 3.8-2 1.8.2 2-.2 2 2 1.8-2.2 3.8-2.4-1-2 .9L14 22h-4l-.8-2.5-2-.9-2.4 1-2.2-3.8 2-1.8-.2-2 .2-2-2-1.8 2.2-3.8 2.4 1 2-.9zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0",

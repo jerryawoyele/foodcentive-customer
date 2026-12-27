@@ -60,10 +60,11 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified,handle,bio,color,area,prompt_area,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
+          "SELECT id,name,email,google_verified,handle,bio,color,area,prompt_area,bag,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
+  if (route === "shop") return require("./shop.cjs")(data, me, business(me));
   function cookie(value, age) {
     res.setHeader(
       "Set-Cookie",
@@ -261,6 +262,7 @@ async function customerApi(route, data, req, res) {
             bio: me.bio,
             color: me.color,
             area: me.area,
+            bagCount: me.bag.reduce((n, l) => n + l.qty, 0),
             promptArea: me.prompt_area && !me.area,
             autoplay: me.autoplay,
             motion: me.reduce_motion,
@@ -282,7 +284,7 @@ async function customerApi(route, data, req, res) {
               await many("SELECT story FROM likes WHERE customer=$1", me.id)
             ).map((r) => r.story),
             entries: await many(
-              "SELECT e.id,c.ref,c.id campaign,title,COALESCE(restaurant,'FoodCentive') restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
+              "SELECT e.id,e.meal,c.ref,c.id campaign,title,COALESCE(restaurant,'FoodCentive') restaurant,status,url FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref WHERE e.customer=$1 ORDER BY e.id DESC",
               me.id,
             ),
           }
@@ -294,7 +296,7 @@ async function customerApi(route, data, req, res) {
         "SELECT reference AS ref,restaurant,area FROM applications JOIN owners ON reference=ref WHERE approved=1 ORDER BY restaurant",
       ),
       stories: await many(
-        "SELECT e.id,e.url,c.title,c.ref,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area,(c.artwork IS NOT NULL) has_artwork,c.id campaign,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
+        "SELECT e.id,e.meal,e.url,c.title,c.ref,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area,(c.artwork IS NOT NULL) has_artwork,c.id campaign,(SELECT count(*) FROM likes WHERE story='video-'||e.id) AS score FROM entries e JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE e.status='Approved' AND (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND NOT EXISTS (SELECT 1 FROM customers u WHERE u.id=e.customer AND u.suspended) ORDER BY score DESC,e.id DESC",
       ),
     };
   if (
@@ -738,6 +740,9 @@ const server = createServer(async (req, res) => {
       /^campaigns\/\d+\/?$/.test(file) ||
       [
         "index.html",
+        "orders",
+        "menu",
+        "restaurant-orders",
         "discover",
         "profile",
         "settings",

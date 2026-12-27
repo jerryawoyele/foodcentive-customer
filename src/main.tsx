@@ -1,3 +1,5 @@
+import { FoodProvider, Kitchen, Orders, BagButton } from "./Shop";
+
 import { flushSync } from "react-dom";
 import Area from "./Area";
 import { PageSkeleton } from "./ui";
@@ -7,7 +9,7 @@ import { api, Icon } from "./ui";
 
 import "./theme.css";
 const Admin = lazy(() => import("./Admin"));
-const Join = lazy(() => import("./Join"));
+import Join from "./Join";
 const Owner = lazy(() => import("./Owner"));
 import { useEffect, useRef } from "react";
 import { Customer, Profile, type User } from "./Customer";
@@ -16,6 +18,7 @@ import "./customer.css";
 import "./interface.css";
 import "./refresh.css";
 import "./social.css";
+import "./shop.css";
 const Register = lazy(() => import("./Register"));
 window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") document.body.classList.add("keyboard");
@@ -65,6 +68,7 @@ document.addEventListener(
 const customerPages = new Set([
   "/",
   "/index.html",
+  "/orders",
   "/trending",
   "/discover",
   "/profile",
@@ -83,17 +87,22 @@ function App() {
   const restaurant = [
     "/restaurant",
     "/restaurant-campaigns",
+    "/menu",
+    "/restaurant-orders",
     "/dashboard",
   ].includes(route);
   const links = restaurant
     ? [
         ["/dashboard", "Dashboard"],
+        ["/restaurant-orders", "Orders"],
+        ["/menu", "Menu"],
         ["/restaurant-campaigns", "Campaigns"],
         ["/restaurant", "Profile"],
       ]
     : [
         ["/", "Trending"],
         ["/discover", "Discover"],
+        ["/orders", "Orders"],
         ["/campaigns", "Campaigns"],
         ["/profile", "Profile"],
       ];
@@ -153,6 +162,16 @@ function App() {
       .then((r) => {
         if (restaurant && route !== "/restaurant" && !r.user?.business) {
           location.replace("/restaurant");
+          return;
+        }
+        const search = new URLSearchParams(location.search);
+        if (
+          route === "/profile" &&
+          r.user &&
+          (search.has("orders") || search.has("dish"))
+        ) {
+          const dish = Number(search.get("dish"));
+          location.replace("/orders" + (dish ? "?dish=" + dish : ""));
           return;
         }
         const resume = new URLSearchParams(location.search).get("campaign");
@@ -225,6 +244,7 @@ function App() {
           FoodCentive
         </a>
         <Area />
+        {!restaurant && <BagButton />}
         <nav aria-label={restaurant ? "Restaurant" : "Customer"}>
           {links.map(([url, label]) => (
             <a
@@ -280,7 +300,13 @@ function App() {
             )
           }
         >
-          {route === "/admin" ? (
+          {route === "/orders" ? (
+            <FoodProvider>
+              <Orders />
+            </FoodProvider>
+          ) : route === "/menu" || route === "/restaurant-orders" ? (
+            <Kitchen orders={route === "/restaurant-orders"} />
+          ) : route === "/admin" ? (
             <Admin />
           ) : route === "/restaurant" ? (
             <Register />
@@ -289,9 +315,13 @@ function App() {
           ) : route === "/campaigns" ? (
             <Join id={detail?.[1]} />
           ) : route === "/profile" || route === "/settings" ? (
-            <Profile />
+            <FoodProvider>
+              <Profile />
+            </FoodProvider>
           ) : (
-            <Browse discover={route === "/discover"} />
+            <FoodProvider>
+              <Browse discover={route === "/discover"} />
+            </FoodProvider>
           )}
         </Suspense>
       </main>
