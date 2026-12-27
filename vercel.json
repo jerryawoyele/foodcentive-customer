@@ -5,7 +5,7 @@
   "rewrites": [
     { "source": "/campaigns/:id([0-9]+)", "destination": "/index.html" },
     {
-      "source": "/:page(orders|menu|restaurant-orders|admin|trending|discover|settings|profile|restaurant|restaurant-campaigns|campaigns|dashboard|explore[.]html)",
+      "source": "/:page(checkout|orders|menu|restaurant-orders|admin|trending|discover|settings|profile|restaurant|restaurant-campaigns|campaigns|dashboard|explore[.]html)",
       "destination": "/index.html"
     }
   ],

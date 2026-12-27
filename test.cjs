@@ -229,12 +229,38 @@ server.listen(0, "127.0.0.1", async () => {
       price: 1,
     });
     assert.equal(bag.bag[0].unit, 3500);
+    const delivery = {
+      address: "12 Test Street, Ikeja, Lagos",
+      phone: "+234 801 234 5678",
+      deliveryFee: (await shopping("cart")).deliveryFee,
+    };
+    assert.equal(delivery.deliveryFee, 1500);
+    for (const invalid of [
+      { address: "" },
+      { phone: "abc" },
+      { deliveryFee: 1 },
+    ])
+      await shopping(
+        "checkout",
+        { ...delivery, ...invalid, version: bag.version },
+        400,
+      );
     const request = await shopping("checkout", {
+      ...delivery,
       version: bag.version,
       total: 1,
     });
-    await shopping("checkout", { version: bag.version }, 400);
-    assert.equal(Number((await shopping("history")).orders[0].total), 7000);
+    await shopping("checkout", { ...delivery, version: bag.version }, 400);
+    assert.equal(Number((await shopping("history")).orders[0].total), 8500);
+    assert.equal(request.total, 8500);
+    const saved = (
+      await db.query(
+        "SELECT delivery_address,delivery_phone FROM food_orders WHERE id=$1",
+        [request.id],
+      )
+    ).rows[0];
+    assert.equal(saved.delivery_address, delivery.address);
+    assert.equal(saved.delivery_phone, "+2348012345678");
     assert.equal((await shopping("cart")).bag.length, 0);
     const again = await shopping("add", {
       id: meal,
@@ -255,7 +281,7 @@ server.listen(0, "127.0.0.1", async () => {
       available: false,
     });
     cookie = dinerCookie;
-    await shopping("checkout", { version: again.version }, 400);
+    await shopping("checkout", { ...delivery, version: again.version }, 400);
     await shopping("quantity", { index: 0, qty: 0, version: again.version });
     await shopping("cancel", { id: request.id });
     const sampleMeals = require("./sample-meals.json");
@@ -269,6 +295,7 @@ server.listen(0, "127.0.0.1", async () => {
         400,
       );
       const testOrder = await shopping("checkout", {
+        ...delivery,
         version: testBag.version,
       });
       assert.ok(testOrder.id < 0);
@@ -276,7 +303,10 @@ server.listen(0, "127.0.0.1", async () => {
         (o) => o.id === testOrder.id,
       );
       assert.equal(receipt.status, "Sample checkout");
-      assert.equal(Number(receipt.total), 2 * (m.price + m.extras[0].price));
+      assert.equal(
+        Number(receipt.total),
+        delivery.deliveryFee + 2 * (m.price + m.extras[0].price),
+      );
       assert.equal(receipt.items[0].name, m.name);
     }
     assert.equal(

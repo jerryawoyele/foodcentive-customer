@@ -34,6 +34,7 @@ type Order = {
   items: Line[];
   status: string;
   total: string;
+  delivery_fee: number;
   created: string;
   notes: string;
   restaurant: string;
@@ -393,7 +394,14 @@ function Ticket({
         <Summary key={i} line={l} />
       ))}
       <p>{o.notes}</p>
-      <strong>Food subtotal · {money(Number(o.total))}</strong>
+      {o.delivery_fee ? (
+        <Totals
+          subtotal={Number(o.total) - o.delivery_fee}
+          fee={o.delivery_fee}
+        />
+      ) : (
+        <strong>Food subtotal · {money(Number(o.total))}</strong>
+      )}
       <p>
         {o.id < 0
           ? "Test only. No payment or delivery."
@@ -429,6 +437,172 @@ function Ticket({
     </article>
   );
 }
+function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
+  return (
+    <div className="bill">
+      <div className="food-line">
+        <span>Food subtotal</span>
+        <b>{money(subtotal)}</b>
+      </div>
+      <div className="food-line">
+        <span>
+          Delivery fee <small>Sample rate</small>
+        </span>
+        <b>{money(fee)}</b>
+      </div>
+      <div className="food-line grand">
+        <strong>Total</strong>
+        <strong>{money(subtotal + fee)}</strong>
+      </div>
+    </div>
+  );
+}
+export function Checkout() {
+  const { user } = useContext(Customer);
+  const [bag, set] = useState<Bag & { deliveryFee: number }>(),
+    [error, fail] = useState(""),
+    [receipt, finish] = useState<{ id: number; total: number }>();
+  useEffect(() => {
+    if (!user) return;
+    let current = true;
+    shop<Bag & { deliveryFee: number }>("cart")
+      .then((r) => {
+        if (current) {
+          set(r);
+          sync(r.bag);
+        }
+      })
+      .catch((e) => {
+        if (current) fail(e.message);
+      });
+    return () => {
+      current = false;
+    };
+  }, [user?.id]);
+  const first = bag?.bag[0],
+    sample = first && first.id < 0;
+  const subtotal = bag?.bag.reduce((n, l) => n + l.unit * l.qty, 0) ?? 0;
+  return (
+    <div className="commerce checkout-page">
+      <a className="back-link" href="/orders">
+        <Icon name="Back" />
+        {receipt ? "Orders" : "Your bag"}
+      </a>
+      <h1>Checkout</h1>
+      {receipt ? (
+        <article role="status">
+          <div className="eyebrow">
+            {receipt.id < 0 ? "Sample order" : "Order request"} #
+            {Math.abs(receipt.id)}
+          </div>
+          <h2>
+            {receipt.id < 0 ? "Sample checkout complete" : "Request sent"}
+          </h2>
+          <p>
+            {first?.restaurant} · {money(receipt.total)} including the sample
+            delivery fee.
+          </p>
+          <p>No payment was taken and no rider was booked.</p>
+          <a className="pill" href="/orders">
+            View order history
+          </a>
+        </article>
+      ) : user === null ? (
+        <a className="pill" href="/profile?orders=1">
+          Sign in to continue
+        </a>
+      ) : error ? (
+        <p role="alert">
+          {error} <a href="/checkout">Retry</a>
+        </p>
+      ) : !bag ? (
+        <Pending />
+      ) : !first ? (
+        <article>
+          <h2>Your bag is empty</h2>
+          <a href="/discover">Explore meals →</a>
+        </article>
+      ) : (
+        <Form
+          submit={async (v) => {
+            const r = await shop<Bag & { id: number; total: number }>(
+              "checkout",
+              {
+                version: bag.version,
+                deliveryFee: bag.deliveryFee,
+                address: v.address,
+                phone: v.phone,
+                notes: v.notes,
+              },
+            );
+            sync(r.bag);
+            finish(r);
+            window.scrollTo(0, 0);
+          }}
+        >
+          <div className="checkout-layout">
+            <article>
+              <h2>Delivery details</h2>
+              <label>
+                Delivery address
+                <textarea
+                  name="address"
+                  required
+                  minLength={6}
+                  maxLength={300}
+                  autoComplete="street-address"
+                  placeholder="House number, street, area and city"
+                />
+              </label>
+              <label>
+                Phone number
+                <input
+                  name="phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  maxLength={24}
+                  placeholder="0801 234 5678"
+                />
+              </label>
+              <label>
+                Kitchen notes (optional)
+                <textarea
+                  name="notes"
+                  maxLength={250}
+                  placeholder="Any special instructions?"
+                />
+              </label>
+              {sample && (
+                <p>
+                  Use test details. We won’t save the delivery address or phone
+                  number for sample orders.
+                </p>
+              )}
+            </article>
+            <article>
+              <div className="eyebrow">Order summary</div>
+              <h2>{first.restaurant}</h2>
+              {bag.bag.map((l, i) => (
+                <Summary key={i} line={l} />
+              ))}
+              <Totals subtotal={subtotal} fee={bag.deliveryFee} />
+              <p>
+                {sample
+                  ? "Test only. No payment, restaurant notification or delivery."
+                  : "This checks availability with the restaurant. Payment and delivery are not yet available."}
+              </p>
+              <button type="submit">
+                {sample ? "Place sample order" : "Send order request"} ·{" "}
+                {money(subtotal + bag.deliveryFee)}
+              </button>
+            </article>
+          </div>
+        </Form>
+      )}
+    </div>
+  );
+}
 export function Orders() {
   const { user } = useContext(Customer);
   const { meals, error: menuError } = useContext(Food);
@@ -439,7 +613,6 @@ export function Orders() {
   const [bag, set] = useState<Bag>(),
     [orders, list] = useState<Order[]>(),
     [error, fail] = useState(""),
-    [notice, say] = useState(""),
     [busy, wait] = useState(false);
   function refresh() {
     shop<{ orders: Order[] }>("history")
@@ -478,16 +651,10 @@ export function Orders() {
   }
   return (
     <div className="column commerce">
-      <h1>Orders</h1>
       <h2>Your bag</h2>
       {error && (
         <p role="alert">
           {error} <a href="/orders">Reload</a>
-        </p>
-      )}
-      {notice && (
-        <p className="order-confirmed" role="status">
-          {notice}
         </p>
       )}
       {user === null ? (
@@ -518,62 +685,34 @@ export function Orders() {
           ) : (
             <article>
               <a href={menuPath(bag.bag[0].ref)}>{bag.bag[0].restaurant} ↗</a>
-              <Form
-                submit={async (v) => {
-                  const r = await shop<Bag & { id: number }>("checkout", {
-                    notes: v.notes,
-                    version: bag.version,
-                  });
-                  set(r);
-                  sync(r.bag);
-                  say(
-                    r.id < 0
-                      ? "Sample checkout #" +
-                          Math.abs(r.id) +
-                          " complete. No payment or dispatch."
-                      : "Order request #" +
-                          r.id +
-                          " sent. No payment was taken.",
-                  );
-                  refresh();
-                }}
-              >
-                <fieldset disabled={busy}>
-                  {bag.bag.map((l, i) => (
-                    <div key={i}>
-                      <Summary line={l} />
-                      <div className="food-line">
-                        <Stepper qty={l.qty} change={(n) => change(i, n)} />
-                        <button
-                          type="button"
-                          className="dismiss"
-                          onClick={() => change(i, 0)}
-                        >
-                          Remove
-                        </button>
-                      </div>
+              <fieldset disabled={busy}>
+                {bag.bag.map((l, i) => (
+                  <div key={i}>
+                    <Summary line={l} />
+                    <div className="food-line">
+                      <Stepper qty={l.qty} change={(n) => change(i, n)} />
+                      <button
+                        type="button"
+                        className="dismiss"
+                        onClick={() => change(i, 0)}
+                      >
+                        Remove
+                      </button>
                     </div>
-                  ))}
-                  <label>
-                    Kitchen notes (optional)
-                    <textarea name="notes" maxLength={250} />
-                  </label>
-                  <h3>
-                    Food subtotal ·{" "}
-                    {money(bag.bag.reduce((n, l) => n + l.unit * l.qty, 0))}
-                  </h3>
-                  <p>
-                    {bag.bag[0].id < 0
-                      ? "Sample checkout only. No payment, restaurant notification or delivery."
-                      : "Check availability with the restaurant. Payment and delivery are not available yet. This request won’t start preparation."}
-                  </p>
-                  <button>
-                    {bag.bag[0].id < 0
-                      ? "Complete sample checkout"
-                      : "Send order request"}
-                  </button>
-                </fieldset>
-              </Form>
+                  </div>
+                ))}
+                <h3>
+                  Food subtotal ·{" "}
+                  {money(bag.bag.reduce((n, l) => n + l.unit * l.qty, 0))}
+                </h3>
+                {busy ? (
+                  <button disabled>Updating bag…</button>
+                ) : (
+                  <a className="pill checkout-link" href="/checkout">
+                    Continue to checkout <Icon name="Arrow" />
+                  </a>
+                )}
+              </fieldset>
             </article>
           )}
           <div className="food-line">

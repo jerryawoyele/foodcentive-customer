@@ -275,3 +275,75 @@ button.meal-plus:hover {
     top: 12px;
   }
 }
+
+.directory .discovery-top .search {
+  width: 100%;
+}
+.checkout-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.checkout-page {
+  max-width: 1060px;
+  margin: 20px auto 60px;
+}
+.checkout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.checkout-page article {
+  background: white;
+  padding: clamp(18px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  overflow-wrap: anywhere;
+}
+.checkout-page article h2 {
+  margin: 0 0 20px;
+}
+.checkout-page .eyebrow {
+  margin-bottom: 10px;
+}
+.checkout-page label {
+  display: block;
+  margin-top: 18px;
+}
+.checkout-page textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.checkout-page article p {
+  font-size: 14px;
+}
+.checkout-page form [role="alert"] {
+  padding: 14px;
+  border-radius: 16px;
+  background: #ffebe5;
+  color: #812d21;
+}
+.bill {
+  margin-top: 22px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.bill .grand {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f0ebff;
+  font-size: 20px;
+}
+.bill small {
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .checkout-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+}

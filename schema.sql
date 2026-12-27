@@ -96,3 +96,8 @@ CREATE TABLE IF NOT EXISTS sample_orders (
  created TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS sample_orders_by_customer ON sample_orders(customer,id);
+
+ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_address TEXT;
+ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_phone TEXT;
+ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sample_orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0;

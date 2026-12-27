@@ -808,7 +808,6 @@ export default function Browse({ discover }: { discover: boolean }) {
     <>
       {" "}
       <div className="discovery-top">
-        <h1>Discover</h1>
         <div className="search">
           <Icon name="Search" />
           <input

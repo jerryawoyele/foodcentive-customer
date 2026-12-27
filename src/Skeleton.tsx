@@ -113,7 +113,6 @@ function DiscoverShell({ venue }: { venue: boolean }) {
       ) : (
         <>
           <div className="discovery-top">
-            <Bar shape="title" />
             <div className="search">
               <Bar shape="field" />
             </div>

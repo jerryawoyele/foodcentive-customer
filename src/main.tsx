@@ -1,4 +1,4 @@
-import { FoodProvider, Kitchen, Orders, BagButton } from "./Shop";
+import { Checkout, FoodProvider, Kitchen, Orders, BagButton } from "./Shop";
 
 import { flushSync } from "react-dom";
 import Area from "./Area";
@@ -69,6 +69,7 @@ const customerPages = new Set([
   "/",
   "/index.html",
   "/orders",
+  "/checkout",
   "/trending",
   "/discover",
   "/profile",
@@ -252,7 +253,11 @@ function App() {
               href={url}
               aria-current={
                 url ===
-                (route === "/trending" || route === "/index.html" ? "/" : route)
+                (route === "/checkout"
+                  ? "/orders"
+                  : route === "/trending" || route === "/index.html"
+                    ? "/"
+                    : route)
                   ? "page"
                   : undefined
               }
@@ -300,7 +305,9 @@ function App() {
             )
           }
         >
-          {route === "/orders" ? (
+          {route === "/checkout" ? (
+            <Checkout />
+          ) : route === "/orders" ? (
             <FoodProvider>
               <Orders />
             </FoodProvider>

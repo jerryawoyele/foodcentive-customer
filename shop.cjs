@@ -10,7 +10,9 @@ const columns =
 const menu =
   " FROM meals m JOIN owners o ON o.ref=m.ref JOIN applications a ON a.reference=m.ref ";
 const base = "SELECT " + columns + menu;
-const orderFields = "id,ref,restaurant,items,total,status,created,notes";
+const sampleFee = 1500;
+const orderFields =
+  "id,ref,restaurant,items,total,status,created,notes,delivery_fee";
 // Serialize a customer's cart changes and snapshot prices with the order in one transaction.
 async function transaction(work) {
   if (db.transaction) return db.transaction(work);
@@ -136,7 +138,7 @@ module.exports = async function shop(d, user, business) {
       orders: await many(
         "SELECT " +
           orderFields +
-          " FROM food_orders WHERE customer=$1 UNION ALL SELECT -id,ref,restaurant,items,total,'Sample checkout',created,notes FROM sample_orders WHERE customer=$1 ORDER BY created DESC",
+          " FROM food_orders WHERE customer=$1 UNION ALL SELECT -id,ref,restaurant,items,total,'Sample checkout',created,notes,delivery_fee FROM sample_orders WHERE customer=$1 ORDER BY created DESC",
         uid,
       ),
     };
@@ -160,7 +162,7 @@ module.exports = async function shop(d, user, business) {
     );
     if (!customer) return bad("Account unavailable.");
     const { bag, bag_version: version } = customer;
-    if (op === "cart") return { bag, version };
+    if (op === "cart") return { bag, version, deliveryFee: sampleFee };
     if (op === "add") {
       const sample = samples.find((m) => m.id === id);
       if (
@@ -220,6 +222,16 @@ module.exports = async function shop(d, user, business) {
         else bag.splice(d.index, 1);
       } else {
         if (!bag.length) return bad("Your bag is empty.");
+        const address = str(d.address, 300),
+          phone = str(d.phone, 24).replace(/[ ()-]/g, "");
+        if (address.length < 6)
+          return bad("Enter a complete street address and area.");
+        if (!/^(?:0|[+]?234)[789]\d{9}$/.test(phone))
+          return bad("Enter a Nigerian mobile number starting with 0 or +234.");
+        if (d.deliveryFee !== sampleFee)
+          return bad(
+            "Delivery estimate changed. Reload checkout to review your total.",
+          );
         const test = bag[0].id < 0;
         const meals = test
           ? samples
@@ -241,23 +253,25 @@ module.exports = async function shop(d, user, business) {
           return bad(
             "A meal changed or sold out. Remove it and choose again from the menu.",
           );
-        const total = bag.reduce((n, x) => n + x.qty * x.unit, 0);
+        const total = sampleFee + bag.reduce((n, x) => n + x.qty * x.unit, 0);
         const [order] = await query(
           test
-            ? "INSERT INTO sample_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING -id AS id"
-            : "INSERT INTO food_orders(customer,ref,restaurant,items,total,notes) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+            ? "INSERT INTO sample_orders(customer,ref,restaurant,items,total,notes,delivery_fee) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING -id AS id"
+            : "INSERT INTO food_orders(customer,ref,restaurant,items,total,notes,delivery_fee,delivery_address,delivery_phone) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
           uid,
           bag[0].ref,
           bag[0].restaurant,
           JSON.stringify(bag),
           total,
           str(d.notes, 250),
+          sampleFee,
+          ...(test ? [] : [address, phone]),
         );
         await query(
           "UPDATE customers SET bag='[]',bag_version=bag_version+1 WHERE id=$1",
           uid,
         );
-        return { id: order.id, bag: [], version: version + 1 };
+        return { id: order.id, total, bag: [], version: version + 1 };
       }
     }
     await query(

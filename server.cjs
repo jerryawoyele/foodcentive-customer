@@ -740,7 +740,7 @@ const server = createServer(async (req, res) => {
       /^campaigns\/\d+\/?$/.test(file) ||
       [
         "index.html",
-        "orders",
+        "orders","checkout",
         "menu",
         "restaurant-orders",
         "discover",
