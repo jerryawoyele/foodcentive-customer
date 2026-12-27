@@ -1,0 +1,225 @@
+import { useState } from "react";
+import { api, Form } from "./ui";
+const titles: Record<string, string> = {
+  "/about": "About FoodCentive",
+  "/contact": "Contact",
+  "/terms": "Terms",
+  "/privacy": "Privacy",
+  "/payments": "Payments & refunds",
+};
+export const pages = Object.keys(titles);
+export function Footer() {
+  return (
+    <footer className="site-end">
+      <div>
+        <strong>FoodCentive</strong>
+        <p>
+          Lagos pilot · Sample meals are for testing. Payments and rider
+          dispatch are offline.
+        </p>
+      </div>
+      <div className="end-links">
+        {pages.map((path) => (
+          <a key={path} href={path}>
+            {titles[path]}
+          </a>
+        ))}
+        <a href="/restaurant">Register a restaurant ↗</a>
+      </div>
+    </footer>
+  );
+}
+function Contact() {
+  const [ticket, set] = useState<number>();
+  return ticket ? (
+    <p role="status">
+      Message #{ticket} received. Keep this reference for follow-up.
+    </p>
+  ) : (
+    <Form
+      submit={async (v) => set((await api<{ id: number }>("contact", v)).id)}
+    >
+      <p>
+        Send a question to the FoodCentive team about an order, your account,
+        privacy or a restaurant partnership. Include your order number if
+        relevant. Never send payment details or sign-in codes.
+      </p>
+      <label>
+        Reply email
+        <input
+          name="email"
+          type="email"
+          maxLength={160}
+          required
+          autoComplete="email"
+        />
+      </label>
+      <label>
+        Message
+        <textarea
+          name="message"
+          required
+          minLength={8}
+          maxLength={1000}
+          rows={5}
+        />
+      </label>
+      <small>
+        We store your email and message for the team to review.{" "}
+        <a href="/privacy">Privacy</a>
+      </small>
+      <button>Send message</button>
+    </Form>
+  );
+}
+export function Info({ route }: { route: string }) {
+  return (
+    <div className="column commerce info-page">
+      <article>
+        <div className="eyebrow">FoodCentive · Lagos pilot</div>
+        <h1>{titles[route] || "404 · Page not found"}</h1>
+        {route === "/contact" ? (
+          <Contact />
+        ) : route === "/about" ? (
+          <>
+            <p>
+              FoodCentive connects diners, creators and restaurants in Lagos.
+              Watch a dish being made, explore menus or take part in a creator
+              campaign.
+            </p>
+            <p>
+              Sample restaurants are fictional. Their orders stay in your test
+              history. Only approved restaurants can publish live menus and
+              receive unpaid availability requests.
+            </p>
+            <a className="jump-link" href="/restaurant">
+              Register your restaurant →
+            </a>
+          </>
+        ) : route === "/terms" ? (
+          <>
+            <h2>Using the pilot</h2>
+            <p>
+              Use accurate account and order information. An availability
+              request does not confirm a purchase or book delivery. Sample
+              orders do not qualify as proof of purchase.
+            </p>
+            <h2>Campaigns</h2>
+            <p>
+              Follow the published brief and disclose sponsorship. Submit only
+              original work you can share and authentic receipts. Approved
+              submissions may appear publicly. Entries are reviewed and
+              participation alone does not guarantee a reward.
+            </p>
+            <p>
+              Fraudulent activity can lead to rejection or account suspension.
+              Contact us to question a decision.
+            </p>
+          </>
+        ) : route === "/privacy" ? (
+          <>
+            <h2>Browsing</h2>
+            <p>
+              Your guest bag and selected area are kept in this tab. We use
+              cookies for sign-in and sessions. If you request an approximate
+              area we use network location, without requesting GPS. Embedded
+              video providers can receive your network information.
+            </p>
+            <h2>Your account</h2>
+            <p>
+              We store account details, preferences, likes, order history and
+              campaign activity. We use Google for Google sign-in and Resend for
+              email codes. Cloudflare and Vercel serve the app and Neon hosts
+              the database.
+            </p>
+            <h2>What others see</h2>
+            <p>
+              Approved videos and aggregate restaurant ratings may be public.
+              Restaurants receive order items and kitchen notes and can review
+              campaign receipts. Non-sample requests store the delivery address
+              and phone number. Sample orders omit those two fields. Keep
+              personal details out of notes.
+            </p>
+            <p>
+              Administrators review submissions and support messages. Contact us
+              to request access, correction or deletion of your data.
+            </p>
+          </>
+        ) : route === "/payments" ? (
+          <>
+            <h2>Who do I pay?</h2>
+            <p>
+              No one through this pilot. FoodCentive does not take payment or
+              dispatch riders yet. Do not transfer money to anyone requesting
+              payment for a sample order.
+            </p>
+            <h2>What does the total include?</h2>
+            <p>
+              Meals and extras plus a flat ₦1,500 sample delivery estimate.
+              There is no service fee or minimum order during this test.
+              Delivery times and distances are unavailable until live quotes are
+              connected.
+            </p>
+            <h2>Cancellations and refunds</h2>
+            <p>
+              Cancel an eligible unpaid request from{" "}
+              <a href="/orders">Orders</a>. No money changes hands on
+              FoodCentive, so there is no platform charge to refund. For a
+              purchase made directly with a restaurant, contact that restaurant.
+              Report unexpected payment requests to us.
+            </p>
+          </>
+        ) : (
+          <p>This link doesn’t lead to a FoodCentive page.</p>
+        )}
+        {route !== "/contact" && (
+          <p>
+            <a href="/contact">Contact FoodCentive →</a>
+          </p>
+        )}
+        <a href="/">Back to Trending</a>
+      </article>
+    </div>
+  );
+}
+type Message = { id: number; email: string; message: string; created: string };
+export function Inbox() {
+  const [rows, set] = useState<Message[]>(),
+    [error, fail] = useState("");
+  async function read() {
+    try {
+      fail("");
+      set(
+        (await api<{ messages: Message[] }>("contact", { inbox: true }))
+          .messages,
+      );
+    } catch {
+      fail("Unable to load messages.");
+    }
+  }
+  return (
+    <details
+      className="creator"
+      onToggle={(e) => {
+        if (e.currentTarget.open) void read();
+      }}
+    >
+      <summary>Contact inbox</summary>
+      <button onClick={read}>Refresh inbox</button>
+      {error ||
+        (!rows
+          ? "Loading…"
+          : !rows.length
+            ? "No messages yet."
+            : rows.map((m) => (
+                <article key={m.id} style={{ overflowWrap: "anywhere" }}>
+                  <strong>
+                    #{m.id} · {m.email}
+                  </strong>{" "}
+                  · {new Date(m.created).toLocaleString("en-NG")}
+                  <p>{m.message}</p>
+                </article>
+              )))}
+    </details>
+  );
+}

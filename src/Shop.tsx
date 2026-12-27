@@ -12,6 +12,8 @@ import { Form, api, Icon } from "./ui";
 import { Customer } from "./Customer";
 type Extra = { name: string; price: number };
 type Meal = {
+  stars?: number;
+  votes?: number;
   id: number;
   revision: number;
   name: string;
@@ -29,6 +31,117 @@ type Line = Pick<Meal, "id" | "name" | "extras" | "restaurant" | "ref"> & {
   qty: number;
 };
 type Bag = { bag: Line[]; version: number };
+
+type GuestLine = Line & { revision: number; choices: number[] };
+const guestKey = "fc-guest-bag";
+function guest(): GuestLine[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(guestKey) || "[]");
+  } catch {
+    return [];
+  }
+}
+function saveGuest(bag: GuestLine[]) {
+  sessionStorage.setItem(guestKey, JSON.stringify(bag));
+  sync(bag);
+  return { bag, version: 0, deliveryFee: 1500 };
+}
+function addGuest(m: Meal, qty: number, choices: number[], unit: number) {
+  const lines = guest();
+  if (lines.length && lines[0].ref !== m.ref)
+    throw new Error(
+      "Your bag contains food from another restaurant. Clear it first.",
+    );
+  choices = [...choices].sort((a, b) => a - b);
+  const existing = lines.find(
+    (l) =>
+      l.id === m.id &&
+      l.revision === m.revision &&
+      String(l.choices) === String(choices),
+  );
+  if (existing) existing.qty += qty;
+  else
+    lines.push({
+      id: m.id,
+      revision: m.revision,
+      ref: m.ref,
+      name: m.name,
+      restaurant: m.restaurant,
+      unit,
+      qty,
+      choices,
+      extras: choices.map((i) => m.extras[i]),
+    });
+  if (lines.length > 20 || (existing?.qty || 0) > 20)
+    throw new Error("Maximum 20 items and 20 portions per item.");
+  return saveGuest(lines);
+}
+let importing: Promise<Bag & { deliveryFee: number }> | undefined;
+function BagChoice({ version }: { version?: number }) {
+  const lines = guest();
+  return (
+    <article>
+      <h2>{version === undefined ? "Guest bag" : "Choose your bag"}</h2>
+      <p>
+        {count(lines)} guest item(s) from {lines[0]?.restaurant}.{" "}
+        {version !== undefined &&
+          "Your account already has a saved bag. Choose which one to keep."}
+      </p>
+      {lines.map((line, i) => (
+        <Summary key={i} line={line} />
+      ))}
+      {version !== undefined && (
+        <Form
+          submit={async () => {
+            await importBag(version, true);
+            location.reload();
+          }}
+        >
+          <button>Replace saved bag with guest items</button>
+        </Form>
+      )}
+      <button
+        className="dismiss"
+        onClick={() => {
+          sessionStorage.removeItem(guestKey);
+          location.reload();
+        }}
+      >
+        {version === undefined
+          ? "Clear guest items"
+          : "Keep saved bag and discard guest items"}
+      </button>
+    </article>
+  );
+}
+async function importBag(version: number, replace = false) {
+  const imported = await shop<Bag & { deliveryFee: number }>("import", {
+    version,
+    replace,
+    lines: guest().map(({ id, revision, qty, choices }) => ({
+      id,
+      revision,
+      qty,
+      extras: choices,
+    })),
+  });
+  sessionStorage.removeItem(guestKey);
+  sync(imported.bag);
+  return imported;
+}
+function accountBag() {
+  if (importing) return importing;
+  importing = shop<Bag & { deliveryFee: number }>("cart")
+    .then(async (saved) => {
+      const local = guest();
+      if (!local.length || saved.bag.length) return saved;
+      return importBag(saved.version);
+    })
+    .finally(() => {
+      importing = undefined;
+    });
+  return importing;
+}
 type Order = {
   id: number;
   items: Line[];
@@ -93,20 +206,45 @@ export function BagButton() {
   const { user } = useContext(Customer);
   const [size, set] = useState(0);
   useEffect(() => {
-    set(user?.bagCount || 0);
+    set(user?.bagCount || count(guest()));
+    if (user && guest().length) void accountBag().catch(() => {});
     const update = (e: Event) => set((e as CustomEvent<number>).detail);
     window.addEventListener("bag-count", update);
     return () => window.removeEventListener("bag-count", update);
-  }, [user?.id, user?.bagCount]);
+  }, [user?.id, user?.bagCount, user === null]);
   return (
     <a
       className="bag-link"
-      href="/orders"
+      href="/bag"
       aria-label={"Shopping bag, " + size + " items"}
     >
       <Icon name="Orders" />
       {size > 0 && <b>{size}</b>}
     </a>
+  );
+}
+function DecisionInfo({ meal: m }: { meal: Meal }) {
+  const { user } = useContext(Customer);
+  const [area, choose] = useState(sessionStorage.getItem("guest-area") || "");
+  useEffect(() => {
+    const update = () => choose(sessionStorage.getItem("guest-area") || "");
+    window.addEventListener("area-change", update);
+    return () => window.removeEventListener("area-change", update);
+  }, []);
+  return (
+    <small className="meal-meta">
+      {(user ? user.area : area) === m.area ? "In your area · " : null}
+      {m.stars
+        ? "★ " +
+          m.stars +
+          " / 5 · " +
+          m.votes +
+          " verified restaurant rating" +
+          (m.votes === 1 ? "" : "s")
+        : m.id < 0
+          ? "Sample · No live delivery"
+          : "No verified ratings yet"}
+    </small>
   );
 }
 function Buy({
@@ -135,7 +273,7 @@ function Buy({
   useEffect(() => {
     if (shown) {
       modal.current?.showModal();
-      if (auto) history.replaceState(history.state, "", "/orders");
+      if (auto) history.replaceState(history.state, "", "/bag");
     }
   }, [shown, auto]);
   return (
@@ -183,7 +321,7 @@ function Buy({
                 <p>
                   {qty} × {m.name} · {money(qty * unit)}
                 </p>
-                <a className="pill" href="/orders">
+                <a className="pill" href="/bag">
                   Review bag →
                 </a>
                 <button
@@ -196,12 +334,14 @@ function Buy({
             ) : (
               <Form
                 submit={async () => {
-                  const r = await shop<Bag>("add", {
-                    id: m.id,
-                    revision: m.revision,
-                    qty,
-                    extras,
-                  });
+                  const r = !user
+                    ? addGuest(m, qty, extras, unit)
+                    : await shop<Bag>("add", {
+                        id: m.id,
+                        revision: m.revision,
+                        qty,
+                        extras,
+                      });
                   sync(r.bag);
                   added(true);
                 }}
@@ -210,6 +350,7 @@ function Buy({
                   {m.restaurant} · {money(m.price)}
                   {m.id < 0 ? " · Sample meal" : ""}
                 </strong>
+                <DecisionInfo meal={m} />
                 <p>{m.description}</p>
                 {m.extras.length > 0 && <h3>Extras per portion</h3>}
                 {m.extras.map((x, i) => (
@@ -230,13 +371,19 @@ function Buy({
                   </label>
                 ))}
                 <Stepper qty={qty} change={set} />
-                {user ? (
-                  <button>Add to bag · {money(unit * qty)}</button>
-                ) : (
-                  <a className="pill" href={"/profile?dish=" + m.id}>
-                    Sign in to order
-                  </a>
-                )}
+                <div className="food-line">
+                  <span>
+                    {qty} × {money(unit)}
+                  </span>
+                  <strong>{money(unit * qty)}</strong>
+                </div>
+                <small>
+                  ₦1,500 sample delivery per bag · No service fee or minimum.
+                  Live distance and delivery time unavailable.
+                </small>
+                <button disabled={user === undefined}>
+                  Add to bag · {money(unit * qty)}
+                </button>
               </Form>
             )}
           </dialog>,
@@ -356,6 +503,7 @@ export function Menu({
                   </a>
                 )}
                 <p>{m.description}</p>
+                <DecisionInfo meal={m} />
                 <footer>
                   <strong>{money(m.price)}</strong>
                   <Buy meal={m} />
@@ -460,6 +608,10 @@ function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
         </span>
         <b>{money(fee)}</b>
       </div>
+      <div className="food-line">
+        <span>Service fee</span>
+        <b>₦0</b>
+      </div>
       <div className="food-line grand">
         <strong>Total</strong>
         <strong>{money(subtotal + fee)}</strong>
@@ -475,7 +627,7 @@ export function Checkout() {
   useEffect(() => {
     if (!user) return;
     let current = true;
-    shop<Bag & { deliveryFee: number }>("cart")
+    accountBag()
       .then((r) => {
         if (current) {
           set(r);
@@ -494,7 +646,7 @@ export function Checkout() {
   const subtotal = bag?.bag.reduce((n, l) => n + l.unit * l.qty, 0) ?? 0;
   return (
     <div className="commerce checkout-page">
-      <a className="back-link" href="/orders">
+      <a className="back-link" href={receipt ? "/orders" : "/bag"}>
         <Icon name="Back" />
         {receipt ? "Orders" : "Your bag"}
       </a>
@@ -518,15 +670,20 @@ export function Checkout() {
           </a>
         </article>
       ) : user === null ? (
-        <a className="pill" href="/profile?orders=1">
-          Sign in to continue
+        <a className="pill" href="/sign-in?checkout=1">
+          Sign in to confirm delivery details
         </a>
       ) : error ? (
         <p role="alert">
-          {error} <a href="/checkout">Retry</a>
+          {error} <a href="/bag">Review bag</a>
         </p>
       ) : !bag ? (
         <Pending />
+      ) : guest().length ? (
+        <>
+          <BagChoice version={bag.version} />
+          <a href="/bag">Review saved bag</a>
+        </>
       ) : !first ? (
         <article>
           <h2>Your bag is empty</h2>
@@ -614,13 +771,14 @@ export function Checkout() {
   );
 }
 export function Orders() {
+  const historyOnly = location.pathname === "/orders";
   const { user } = useContext(Customer);
   const { meals, error: menuError } = useContext(Food);
   const [dish] = useState(() =>
     Number(new URLSearchParams(location.search).get("dish")),
   );
   const chosen = meals?.find((m) => m.id === dish);
-  const [bag, set] = useState<Bag>(),
+  const [bag, set] = useState<Bag & { deliveryFee: number }>(),
     [orders, list] = useState<Order[]>(),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -630,23 +788,33 @@ export function Orders() {
       .catch((e) => fail(e.message));
   }
   useEffect(() => {
-    if (user) {
-      shop<Bag>("cart")
-        .then((r) => {
-          set(r);
-          sync(r.bag);
-        })
-        .catch((e) => fail(e.message));
+    if (!historyOnly) {
+      if (user === null) set({ bag: guest(), version: 0, deliveryFee: 1500 });
+      else if (user)
+        accountBag()
+          .then((r) => {
+            set(r);
+            sync(r.bag);
+          })
+          .catch((e) => fail(e.message));
+    } else if (user) {
       refresh();
       window.addEventListener("focus", refresh);
       return () => window.removeEventListener("focus", refresh);
     }
-  }, [user?.id]);
+  }, [user?.id, user === null, historyOnly]);
   async function change(index: number, qty: number) {
     wait(true);
     fail("");
     try {
-      const r = await shop<Bag>("quantity", {
+      if (!user) {
+        const lines = guest();
+        if (qty) lines[index].qty = qty;
+        else lines.splice(index, 1);
+        set(saveGuest(lines));
+        return;
+      }
+      const r = await shop<Bag & { deliveryFee: number }>("quantity", {
         index,
         qty,
         version: bag?.version,
@@ -661,91 +829,120 @@ export function Orders() {
   }
   return (
     <div className="column commerce">
-      <h2>Your bag</h2>
+      {!historyOnly && <h2>Your bag</h2>}
       {error && (
         <p role="alert">
-          {error} <a href="/orders">Reload</a>
+          {error} <a href={location.pathname}>Reload</a>
         </p>
       )}
-      {user === null ? (
+      {historyOnly && user === null ? (
         <article>
-          <p>Sign in to save your bag and track your orders.</p>
+          <h2>Order history</h2>
+          <p>Sign in to see your past orders and track restaurant requests.</p>
           <a className="pill" href="/profile?orders=1">
             Sign in
           </a>
         </article>
       ) : (
         <>
-          {!!dish &&
-            user &&
-            (chosen ? (
-              <Buy meal={chosen} auto />
-            ) : meals || menuError ? (
-              <p>This meal is unavailable.</p>
-            ) : null)}
-          {!bag ? (
-            !error && <Pending />
-          ) : !bag.bag.length ? (
-            <article>
-              <h3>Your bag is empty</h3>
-              <a className="jump-link" href="/discover">
-                Explore meals →
-              </a>
-            </article>
-          ) : (
-            <article>
-              <a href={menuPath(bag.bag[0].ref)}>{bag.bag[0].restaurant} ↗</a>
-              <fieldset disabled={busy}>
-                {bag.bag.map((l, i) => (
-                  <div key={i}>
-                    <Summary line={l} />
-                    <div className="food-line">
-                      <Stepper qty={l.qty} change={(n) => change(i, n)} />
-                      <button
-                        type="button"
-                        className="dismiss"
-                        onClick={() => change(i, 0)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                <h3>
-                  Food subtotal ·{" "}
-                  {money(bag.bag.reduce((n, l) => n + l.unit * l.qty, 0))}
-                </h3>
-                {busy ? (
-                  <button disabled>Updating bag…</button>
-                ) : (
-                  <a className="pill checkout-link" href="/checkout">
-                    Continue to checkout <Icon name="Arrow" />
+          {!historyOnly ? (
+            <>
+              {user && guest().length > 0 && (bag || error) ? (
+                <BagChoice version={bag?.version} />
+              ) : null}
+              {!!dish &&
+                user &&
+                (chosen ? (
+                  <Buy meal={chosen} auto />
+                ) : meals || menuError ? (
+                  <p>This meal is unavailable.</p>
+                ) : null)}
+              {!bag ? (
+                !error && <Pending />
+              ) : !bag.bag.length ? (
+                <article>
+                  <h3>Your bag is empty</h3>
+                  <a className="jump-link" href="/discover">
+                    Explore meals →
                   </a>
-                )}
-              </fieldset>
-            </article>
-          )}
-          <div className="food-line">
-            <h2>Order history</h2>
-            <button
-              className="dismiss"
-              onClick={refresh}
-              aria-label="Refresh order history"
-            >
-              <Icon name="Refresh" />
-            </button>
-          </div>
-          {orders ? (
-            orders.length ? (
-              orders.map((o) => (
-                <Ticket key={o.id} order={o} reload={refresh} />
-              ))
-            ) : (
-              <p>No orders yet.</p>
-            )
+                </article>
+              ) : (
+                <article>
+                  <a href={menuPath(bag.bag[0].ref)}>
+                    {bag.bag[0].restaurant} ↗
+                  </a>
+                  <fieldset disabled={busy}>
+                    {bag.bag.map((l, i) => (
+                      <div key={i}>
+                        <Summary line={l} />
+                        <div className="food-line">
+                          <Stepper qty={l.qty} change={(n) => change(i, n)} />
+                          <button
+                            type="button"
+                            className="dismiss"
+                            onClick={() => change(i, 0)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <Totals
+                      subtotal={bag.bag.reduce((n, l) => n + l.unit * l.qty, 0)}
+                      fee={bag.deliveryFee}
+                    />
+                    <p>
+                      No service fee or minimum order.{" "}
+                      {bag.bag[0].id < 0
+                        ? "Sample only. No restaurant receives this order."
+                        : "Unpaid availability request. Delivery is offline."}
+                    </p>
+                    {!user && (
+                      <p>
+                        Your bag stays in this tab. Sign in at checkout to keep
+                        it with your account.
+                      </p>
+                    )}
+                    {busy ? (
+                      <button disabled>Updating bag…</button>
+                    ) : (
+                      <a
+                        className="pill checkout-link"
+                        href={user ? "/checkout" : "/sign-in?checkout=1"}
+                      >
+                        Continue to checkout <Icon name="Arrow" />
+                      </a>
+                    )}
+                  </fieldset>
+                </article>
+              )}
+            </>
           ) : (
-            !error && <Pending />
-          )}
+            <>
+              {" "}
+              <div className="food-line">
+                <h2>Order history</h2>
+                <button
+                  className="dismiss"
+                  onClick={refresh}
+                  aria-label="Refresh order history"
+                >
+                  <Icon name="Refresh" />
+                </button>
+              </div>
+              {orders ? (
+                orders.length ? (
+                  orders.map((o) => (
+                    <Ticket key={o.id} order={o} reload={refresh} />
+                  ))
+                ) : (
+                  <p>No orders yet.</p>
+                )
+              ) : (
+                !error && <Pending />
+              )}
+            </>
+          )}{" "}
         </>
       )}
     </div>

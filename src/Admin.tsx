@@ -1,3 +1,4 @@
+import { Inbox } from "./Info";
 import { Spending } from "./Budget";
 import Choice from "./Choice";
 import { Creator, Proof } from "./CampaignTools";
@@ -266,7 +267,7 @@ export default function Admin() {
           </button>
         </div>
       </div>
-      <div className="admin-tabs">
+      <Inbox/><div className="admin-tabs">
         {sections.map((s) => (
           <button
             key={s}

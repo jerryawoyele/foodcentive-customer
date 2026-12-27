@@ -312,6 +312,7 @@ function CampaignPage({
   back: string;
 }) {
   const { user, prompt } = useContext(Customer);
+  const [rated, setRated] = useState(false);
   const [shared, setShared] = useState("");
   useEffect(() => {
     if (location.hash === "#participate")
@@ -386,6 +387,52 @@ function CampaignPage({
         <article className="brief-card">
           <h2>Brief and reward terms</h2>
           <p>{c.terms}</p>
+          {c.ref &&
+            proof?.decision === "Approved" &&
+            (rated ? (
+              <p role="status">Restaurant rating saved.</p>
+            ) : (
+              <Form
+                submit={async (v) => {
+                  await api("shop", {
+                    op: "rate",
+                    ref: c.ref,
+                    stars: Number(v.stars),
+                  });
+                  setRated(true);
+                }}
+              >
+                <label>
+                  Rate {c.restaurant} after your verified visit
+                  <select name="stars" required defaultValue="">
+                    <option value="" disabled>
+                      Select rating
+                    </option>
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  One rating per diner. Updating it replaces your previous
+                  rating and does not affect rewards.
+                </small>
+                <button>Save restaurant rating</button>
+              </Form>
+            ))}
+          <h3>Before you participate</h3>
+          <p>
+            Submissions are linked to your account and reviewed. A video view or
+            sample checkout earns no automatic credit. Remaining budget is
+            shared across participants.
+          </p>
+          <p>
+            Check the brief for qualifying orders, payout method and timing. If
+            any are missing, <a href="/contact">ask for confirmation</a> before
+            spending. FoodCentive does not issue automatic payouts.
+          </p>
           {c.has_artwork && (
             <div className="artwork">
               {" "}

@@ -2,18 +2,30 @@ import { Form, api } from "./ui";
 type Money = { id: number; budget?: number; spent?: number };
 export function Balance({ item }: { item: Money }) {
   if (!item.budget) return null;
-  const remaining = item.budget - (item.spent ?? 0);
+  const remaining = Math.max(
+    0,
+    Math.min(item.budget, item.budget - (item.spent ?? 0)),
+  );
+  const percentage = (100 * remaining) / item.budget;
   return (
     <div className="funds">
       <div>
-        <strong>₦{remaining.toLocaleString("en-NG")} left</strong>
+        <strong>
+          ₦{remaining.toLocaleString("en-NG")} left ·{" "}
+          {Number(percentage.toFixed(1))}%
+        </strong>
         <span>of ₦{item.budget.toLocaleString("en-NG")}</span>
       </div>
-      <progress
+      <div
+        className="balance-track"
+        role="progressbar"
         aria-label="Budget remaining"
-        max={item.budget}
-        value={remaining}
-      />
+        aria-valuemin={0}
+        aria-valuemax={item.budget}
+        aria-valuenow={remaining}
+      >
+        <div style={{ width: percentage + "%" }} />
+      </div>
     </div>
   );
 }

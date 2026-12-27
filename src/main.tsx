@@ -1,3 +1,4 @@
+import { Footer, Info, pages } from "./Info";
 import { Checkout, FoodProvider, Kitchen, Orders, BagButton } from "./Shop";
 
 import { flushSync } from "react-dom";
@@ -69,6 +70,9 @@ const customerPages = new Set([
   "/",
   "/index.html",
   "/orders",
+  "/bag",
+  "/sign-in",
+  ...pages,
   "/checkout",
   "/trending",
   "/discover",
@@ -166,13 +170,17 @@ function App() {
           return;
         }
         const search = new URLSearchParams(location.search);
+        if (route === "/sign-in" && r.user) {
+          location.replace(search.has("checkout") ? "/checkout" : "/profile");
+          return;
+        }
         if (
           route === "/profile" &&
           r.user &&
           (search.has("orders") || search.has("dish"))
         ) {
           const dish = Number(search.get("dish"));
-          location.replace("/orders" + (dish ? "?dish=" + dish : ""));
+          location.replace(dish ? "/bag?dish=" + dish : "/orders");
           return;
         }
         const resume = new URLSearchParams(location.search).get("campaign");
@@ -188,7 +196,10 @@ function App() {
           "less-motion",
           !!r.user?.motion,
         );
-        sessionStorage.setItem("fc-area", r.user?.area || "");
+        sessionStorage.setItem(
+          "fc-area",
+          r.user ? r.user.area : sessionStorage.getItem("guest-area") || "",
+        );
         sessionStorage.setItem(
           "fc-profile",
           !r.user
@@ -307,7 +318,7 @@ function App() {
         >
           {route === "/checkout" ? (
             <Checkout />
-          ) : route === "/orders" ? (
+          ) : route === "/orders" || route === "/bag" ? (
             <FoodProvider>
               <Orders />
             </FoodProvider>
@@ -321,10 +332,14 @@ function App() {
             <Owner />
           ) : route === "/campaigns" ? (
             <Join id={detail?.[1]} />
-          ) : route === "/profile" || route === "/settings" ? (
+          ) : route === "/sign-in" ||
+            route === "/profile" ||
+            route === "/settings" ? (
             <FoodProvider>
               <Profile />
             </FoodProvider>
+          ) : pages.includes(route) || !customerPages.has(route) ? (
+            <Info route={route} />
           ) : (
             <FoodProvider>
               <Browse discover={route === "/discover"} />
@@ -332,12 +347,17 @@ function App() {
           )}
         </Suspense>
       </main>
+      {!new URLSearchParams(location.search).has("story") && <Footer />}
       <dialog aria-labelledby="prompt-title" ref={modal}>
         <span className="badge-icon">
           <Icon name="Profile" />
         </span>
         <h2 id="prompt-title">Sign in to continue</h2>
-        <p>Sign in to set your area, like videos and join campaigns.</p>
+        <p>
+          {detail
+            ? "Sign in so we can link your entry, proof and review status to your account. You’ll return to this campaign."
+            : "Sign in to save videos to your profile. You can browse and build a bag without an account."}
+        </p>
         <a
           className="pill"
           href={detail ? "/profile?campaign=" + detail[1] : "/profile"}

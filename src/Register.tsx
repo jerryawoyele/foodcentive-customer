@@ -12,7 +12,7 @@ export default function Register() {
     sessionStorage.removeItem("registration");
     set(null);
   }
-  if (user === undefined) return <PageSkeleton kind="restaurant"/>;
+  if (user === undefined) return <PageSkeleton kind="restaurant" />;
 
   const logout = (
     <Form
@@ -32,7 +32,25 @@ export default function Register() {
       <div className="column account">
         <article className="google-profile">
           <div className="eyebrow">Restaurant profile</div>
-          <h1>Manage your restaurant</h1>
+          <h1>Register your restaurant</h1>
+          <p>
+            Reach diners across Lagos. Show your menu in creator videos, receive
+            meal requests and run campaigns.
+          </p>
+          <p>
+            <strong>How it works</strong>
+            <br />
+            Verify a business email, submit your restaurant for review and add
+            your meals. Approved restaurants can publish their menus.
+          </p>
+          <p>
+            <strong>Pilot pricing</strong>
+            <br />
+            No payment is collected at registration. Live ordering and delivery
+            are pending. Commission rates have not been announced.
+          </p>
+          <a href="/contact">Ask about joining →</a>
+          <h2>Register or sign in</h2>
           {user ? (
             <>
               <p>

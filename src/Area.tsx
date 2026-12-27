@@ -30,8 +30,11 @@ export function AreaSelect({
   );
 }
 export default function Area() {
-  const { user, prompt } = useContext(Customer);
+  const { user } = useContext(Customer);
   const modal = useRef<HTMLDialogElement>(null);
+  const [guest, save] = useState(
+    () => sessionStorage.getItem("guest-area") || "",
+  );
   const [area, set] = useState(""),
     [manual, toggle] = useState(false);
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function Area() {
       ? sessionStorage.getItem("fc-area") === null
         ? "…"
         : areaLabel(sessionStorage.getItem("fc-area") || "")
-      : areaLabel(user?.area || "");
+      : areaLabel(user ? user.area : guest);
   return (
     <>
       <button
@@ -56,9 +59,8 @@ export default function Area() {
         aria-label={"Location: " + label}
         title={label}
         onClick={() => {
-          if (!user) return prompt();
-          set(user.area);
-          toggle(false);
+          set(user ? user.area : guest);
+          toggle(!user);
           modal.current?.showModal();
         }}
       >
@@ -93,6 +95,14 @@ export default function Area() {
                 return;
               }
             }
+            if (!user) {
+              sessionStorage.setItem("guest-area", next);
+              sessionStorage.setItem("fc-area", next);
+              save(next);
+              window.dispatchEvent(new Event("area-change"));
+              modal.current?.close();
+              return;
+            }
             await api("area", { area: next });
             sessionStorage.setItem("fc-area", next);
             location.reload();
@@ -100,7 +110,9 @@ export default function Area() {
         >
           {manual ? (
             <>
-              <p>Choose your Lagos local government instead.</p>
+              <p>
+                Choose your Lagos area. This does not set a delivery address.
+              </p>
               <AreaSelect area={area} change={set} />
             </>
           ) : (

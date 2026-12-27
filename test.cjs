@@ -45,6 +45,23 @@ server.listen(0, "127.0.0.1", async () => {
       await call("google", { credential: "wrong-nonce" }, "", 400);
       await call("google", { credential: nonce }, "", expected);
     };
+    await call("contact", { inbox: true }, "", 403);
+    const ticket = await call("contact", {
+      email: "guest@example.org",
+      message: "Help with my order",
+    });
+    assert.ok(ticket.id);
+    for (const page of [
+      "sign-in",
+      "bag",
+      "terms",
+      "contact",
+      "privacy",
+      "about",
+      "payments",
+    ])
+      assert.equal((await fetch(url + page)).status, 200);
+    assert.equal((await fetch(url + "not-a-page")).status, 404);
     await call("admin", {}, "", 401);
     await call("google", { credential: "invalid" }, "", 400);
     const data = {
@@ -87,6 +104,10 @@ server.listen(0, "127.0.0.1", async () => {
     };
     await call("create", { ...campaign, ref: reference }, "", 400);
     await google("admin@gmail.com");
+    assert.equal(
+      (await call("contact", { inbox: true })).messages[0].id,
+      ticket.id,
+    );
     const adminCookie = cookie;
     const decide = (category, target, decision, previous, status = 200) =>
       call("admin", { category, target, decision, previous }, "", status);
@@ -205,6 +226,10 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal((await call("browse")).stories.length, 1);
     const shopping = (op, data = {}, code = 200) =>
       call("shop", { op, ...data }, "", code);
+    await shopping("rate", { ref: other.reference, stars: 5 }, 400);
+    await shopping("rate", { ref: reference, stars: 6 }, 400);
+    await shopping("rate", { ref: reference, stars: 3 });
+    await shopping("rate", { ref: reference, stars: 4 });
     const dish = {
       ref: reference,
       name: "Jollof",
@@ -216,6 +241,9 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("save", dish, 400);
     cookie = manager;
     const meal = (await shopping("save", dish)).id;
+    const rated = (await shopping("menu")).meals.find((m) => m.id === meal);
+    assert.equal(rated.stars, 4);
+    assert.equal(rated.votes, 1);
     await shopping("link", { ref: reference, id: review.id, meal });
     assert.equal((await call("browse")).stories[0].meal, meal);
     cookie = dinerCookie;
@@ -285,6 +313,33 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("quantity", { index: 0, qty: 0, version: again.version });
     await shopping("cancel", { id: request.id });
     const sampleMeals = require("./sample-meals.json");
+    const current = await shopping("cart");
+    const guestLine = { id: -1, qty: 2, revision: 1, extras: [0], unit: 1 };
+    await shopping(
+      "import",
+      {
+        version: current.version,
+        lines: [guestLine, { ...guestLine, id: -3 }],
+      },
+      400,
+    );
+    assert.equal((await shopping("cart")).bag.length, 0);
+    const imported = await shopping("import", {
+      version: current.version,
+      lines: [guestLine],
+    });
+    assert.equal(imported.bag[0].unit, 6200);
+    await shopping(
+      "import",
+      { version: imported.version, lines: [guestLine] },
+      400,
+    );
+    await shopping(
+      "import",
+      { version: current.version, replace: true, lines: [guestLine] },
+      400,
+    );
+    await shopping("quantity", { index: 0, qty: 0, version: imported.version });
     assert.equal(new Set(sampleMeals.map((m) => m.ref)).size, 6);
     for (const m of sampleMeals) {
       const line = { id: m.id, revision: 1, qty: 2, extras: [0] };

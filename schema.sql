@@ -101,3 +101,13 @@ ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_address TEXT;
 ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_phone TEXT;
 ALTER TABLE food_orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE sample_orders ADD COLUMN IF NOT EXISTS delivery_fee INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS support_messages(
+ id SERIAL PRIMARY KEY, email TEXT NOT NULL, message TEXT NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS support_email_time ON support_messages(email,created);
+
+CREATE TABLE IF NOT EXISTS restaurant_ratings(
+ ref TEXT REFERENCES owners(ref), buyer INTEGER REFERENCES customers(id),
+ stars SMALLINT NOT NULL CHECK(stars BETWEEN 1 AND 5), PRIMARY KEY(ref,buyer)
+);

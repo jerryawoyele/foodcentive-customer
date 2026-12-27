@@ -90,13 +90,17 @@ export function Profile() {
   if (user) return <SocialProfile user={user} />;
   return (
     <div className="column account">
-      <ManageRestaurant />
+      {location.pathname !== "/sign-in" && <ManageRestaurant />}
       <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />
         </span>
-        <h1>Your profile</h1>
-        <p>Sign in to like videos, join campaigns and track your entries.</p>
+        <h1>{location.pathname === "/sign-in" ? "Sign in" : "Your profile"}</h1>
+        <p>
+          {new URLSearchParams(location.search).has("checkout")
+            ? "Sign in to keep your bag, confirm delivery details and track your request. You’ll review the total before submitting."
+            : "Sign in to like videos, join campaigns and track your entries."}
+        </p>
         <GoogleSignIn />
         <EmailSignIn />
       </article>

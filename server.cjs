@@ -64,6 +64,15 @@ async function customerApi(route, data, req, res) {
           digest,
           Date.now(),
         );
+  if(route==="contact"){
+    if(data.inbox){
+      if(!isAdmin(me)){res.statusCode=403;return invalid("Administrator access required.")}
+      return {messages:await many("SELECT id,email,message,created FROM support_messages ORDER BY id DESC LIMIT 100")}
+    }
+    const email=clean(data.email,160).toLowerCase(),message=clean(data.message,1000)
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||message.length<8) return invalid("Check your email and message.")
+    return (await one("INSERT INTO support_messages(email,message) SELECT $1,$2 WHERE (SELECT count(*) FROM support_messages WHERE email=$1 AND created>now()-interval '1 hour')<5 RETURNING id",email,message)) || invalid("Please wait before sending more messages.")
+  }
   if (route === "shop") return require("./shop.cjs")(data, me, business(me));
   function cookie(value, age) {
     res.setHeader(
@@ -740,7 +749,7 @@ const server = createServer(async (req, res) => {
       /^campaigns\/\d+\/?$/.test(file) ||
       [
         "index.html",
-        "orders","checkout",
+        "orders","checkout","bag","sign-in","terms","privacy","payments","contact","about",
         "menu",
         "restaurant-orders",
         "discover",

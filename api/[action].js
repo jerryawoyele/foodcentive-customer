@@ -2,6 +2,7 @@ const actions = new Set([
   "artwork",
   "browse",
   "shop",
+  "contact",
   "profile",
   "area",
   "save-profile",

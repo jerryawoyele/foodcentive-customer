@@ -592,6 +592,7 @@ export function VideoGrid({
 }) {
   const [limit, more] = useState(12);
   const { selected, open, dialog } = useViewer(items);
+  const { meals: menu } = useContext(Food);
 
   const { user } = useContext(Customer);
   const grid = useRef<HTMLDivElement>(null);
@@ -795,6 +796,16 @@ export function VideoGrid({
                   </svg>
                 </span>
                 <strong>{s.title}</strong>
+                {!profile &&
+                  s.meal &&
+                  menu
+                    ?.filter((m) => m.id === s.meal && m.ref === s.ref)
+                    .map((m) => (
+                      <span className="clip-price" key={m.id}>
+                        ₦{m.price.toLocaleString("en-NG")}
+                        {m.id < 0 ? " · Sample" : ""}
+                      </span>
+                    ))}
                 <small>{s.status || s.restaurant}</small>
               </button>
               {profile && s.meal && (

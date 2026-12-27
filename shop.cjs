@@ -34,11 +34,31 @@ module.exports = async function shop(d, user, business) {
   if (op === "menu")
     return {
       meals: await many(
-        base + " WHERE o.approved=1 AND m.available ORDER BY m.category,m.name",
+        "SELECT " +
+          columns +
+          ", ratings.stars, ratings.votes" +
+          menu +
+          " LEFT JOIN (SELECT r.ref, round(avg(stars),1)::float AS stars,count(*)::int AS votes FROM restaurant_ratings r JOIN customers u ON u.id=r.buyer WHERE NOT u.suspended GROUP BY r.ref) ratings ON ratings.ref=m.ref WHERE o.approved=1 AND m.available ORDER BY m.category,m.name",
       ),
     };
   if (!user) return bad("Sign in to continue.");
   const uid = user.id;
+  if (op === "rate") {
+    if (!valid(d.stars, 5) || !str(ref, 100))
+      return bad("Select one to five stars.");
+    return (
+      (await one(
+        `INSERT INTO restaurant_ratings(ref,buyer,stars)
+      SELECT o.ref,$2,$3 FROM owners o WHERE o.ref=$1 AND o.approved=1 AND o.manager IS DISTINCT FROM $2
+      AND EXISTS(SELECT 1 FROM receipts WHERE owner_ref=o.ref AND buyer=$2 AND decision='Approved' AND photo IS NOT NULL)
+      ON CONFLICT(ref,buyer) DO UPDATE SET stars=EXCLUDED.stars RETURNING stars`,
+        ref,
+        uid,
+        d.stars,
+      )) ||
+      bad("Only diners with an approved receipt can rate this restaurant.")
+    );
+  }
   if (["manage", "save", "link", "respond"].includes(op)) {
     if (
       !business ||
@@ -152,7 +172,7 @@ module.exports = async function shop(d, user, business) {
         ))) ||
       bad("Order cannot be cancelled.")
     );
-  if (!["cart", "add", "quantity", "checkout"].includes(op))
+  if (!["cart", "import", "add", "quantity", "checkout"].includes(op))
     return bad("Invalid shopping action.");
   return transaction(async (tx) => {
     const query = async (sql, ...args) => (await tx.query(sql, args)).rows;
@@ -163,51 +183,64 @@ module.exports = async function shop(d, user, business) {
     if (!customer) return bad("Account unavailable.");
     const { bag, bag_version: version } = customer;
     if (op === "cart") return { bag, version, deliveryFee: sampleFee };
-    if (op === "add") {
-      const sample = samples.find((m) => m.id === id);
+    if (op === "add" || op === "import") {
+      const lines = op === "import" ? d.lines : [d];
+      if (!Array.isArray(lines) || !lines.length || lines.length > 20)
+        return bad("Check your guest bag.");
       if (
-        (!sample && !valid(id, 2147483647)) ||
-        !valid(d.qty, 20) ||
-        !Array.isArray(d.extras) ||
-        d.extras.length > 8
+        op === "import" &&
+        (version !== d.version || (bag.length && d.replace !== true))
       )
-        return bad("Check your quantity and extras.");
-      const [meal] = sample
-        ? [sample]
-        : await query(
-            base +
-              " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
-            id,
+        return bad("Review your saved bag first.");
+      if (op === "import") bag.length = 0;
+      for (const d of lines) {
+        if (!d || !Number.isInteger(d.id)) return bad("Invalid meal.");
+        const { id } = d;
+        const sample = samples.find((m) => m.id === id);
+        if (
+          (!sample && !valid(id, 2147483647)) ||
+          !valid(d.qty, 20) ||
+          !Array.isArray(d.extras) ||
+          d.extras.length > 8
+        )
+          return bad("Check your quantity and extras.");
+        const [meal] = sample
+          ? [sample]
+          : await query(
+              base +
+                " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
+              id,
+            );
+        if (!meal || meal.revision !== d.revision)
+          return bad("Meal changed or unavailable. Refresh the menu.");
+        if (bag.length && bag[0].ref !== meal.ref)
+          return bad(
+            "Your bag contains another restaurant’s food. Finish or clear it first.",
           );
-      if (!meal || meal.revision !== d.revision)
-        return bad("Meal changed or unavailable. Refresh the menu.");
-      if (bag.length && bag[0].ref !== meal.ref)
-        return bad(
-          "Your bag contains another restaurant’s food. Finish or clear it first.",
+        const extras = meal.extras.filter((_, i) => d.extras.includes(i));
+        if (extras.length !== d.extras.length) return bad("Invalid extras.");
+        const unit = meal.price + extras.reduce((n, x) => n + x.price, 0);
+        const line = bag.find(
+          (x) =>
+            x.id === id &&
+            x.revision === meal.revision &&
+            JSON.stringify(x.extras) === JSON.stringify(extras),
         );
-      const extras = meal.extras.filter((_, i) => d.extras.includes(i));
-      if (extras.length !== d.extras.length) return bad("Invalid extras.");
-      const unit = meal.price + extras.reduce((n, x) => n + x.price, 0);
-      const line = bag.find(
-        (x) =>
-          x.id === id &&
-          x.revision === meal.revision &&
-          JSON.stringify(x.extras) === JSON.stringify(extras),
-      );
-      if (line) line.qty += d.qty;
-      else
-        bag.push({
-          id,
-          revision: meal.revision,
-          ref: meal.ref,
-          restaurant: meal.restaurant,
-          name: meal.name,
-          unit,
-          extras,
-          qty: d.qty,
-        });
-      if (bag.length > 20 || line?.qty > 20)
-        return bad("Maximum 20 lines and 20 portions per line.");
+        if (line) line.qty += d.qty;
+        else
+          bag.push({
+            id,
+            revision: meal.revision,
+            ref: meal.ref,
+            restaurant: meal.restaurant,
+            name: meal.name,
+            unit,
+            extras,
+            qty: d.qty,
+          });
+        if (bag.length > 20 || line?.qty > 20)
+          return bad("Maximum 20 lines and 20 portions per line.");
+      }
     } else {
       if (version !== d.version)
         return bad("Your bag changed. Refresh to see the latest items.");
@@ -279,6 +312,6 @@ module.exports = async function shop(d, user, business) {
       JSON.stringify(bag),
       uid,
     );
-    return { bag, version: version + 1 };
+    return { bag, version: version + 1, deliveryFee: sampleFee };
   });
 };
