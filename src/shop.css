@@ -387,32 +387,24 @@ main.grid-page {
   min-height: 0;
 }
 .site-end {
-  width: min(94%, 1320px);
+  width: min(90%, 660px);
   margin: 0 auto;
-  padding: 24px 2% calc(96px + env(safe-area-inset-bottom));
+  padding: 18px 0 calc(90px + env(safe-area-inset-bottom));
   border-top: 1px solid #25172d26;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: space-between;
-  gap: 16px;
   font-size: 14px;
-}
-.site-end strong {
-  font:
-    italic bold 22px Georgia,
-    serif;
-}
-.site-end p {
-  max-width: 42ch;
-  margin: 7px 0;
-  color: #62546b;
 }
 .end-links {
   display: flex;
-  gap: 14px 22px;
+  justify-content: center;
+  gap: 6px 20px;
   flex-wrap: wrap;
-  max-width: 530px;
+}
+.reel-price {
+  display: inline-block;
+  color: var(--lime);
+  font-size: 14px;
+  margin-right: 9px;
+  white-space: nowrap;
 }
 .end-links a {
   font-weight: 600;

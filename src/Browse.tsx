@@ -66,6 +66,9 @@ const storeLink = (s: Store) =>
 
 function Reel({ story: s, active }: { story: Story; active: boolean }) {
   const { user } = useContext(Customer);
+  const meal = useContext(Food).meals?.find(
+    (m) => m.id === s.meal && m.ref === s.ref,
+  );
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false),
     [details, setDetails] = useState(false);
@@ -192,7 +195,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
         >
           <span className="venue">
             {s.restaurant}
-            <small>{s.area}</small>
+            <small>
+              {meal && (
+                <b className="reel-price">
+                  ₦{meal.price.toLocaleString("en-NG")}
+                </b>
+              )}
+              {s.area}
+            </small>
           </span>
           <span className="chevron">
             <Icon name="Up" />

@@ -347,7 +347,7 @@ function App() {
           )}
         </Suspense>
       </main>
-      {!new URLSearchParams(location.search).has("story") && <Footer />}
+      {route === "/profile" && <Footer />}
       <dialog aria-labelledby="prompt-title" ref={modal}>
         <span className="badge-icon">
           <Icon name="Profile" />

@@ -11,20 +11,12 @@ export const pages = Object.keys(titles);
 export function Footer() {
   return (
     <footer className="site-end">
-      <div>
-        <strong>FoodCentive</strong>
-        <p>
-          Lagos pilot · Sample meals are for testing. Payments and rider
-          dispatch are offline.
-        </p>
-      </div>
       <div className="end-links">
         {pages.map((path) => (
           <a key={path} href={path}>
             {titles[path]}
           </a>
         ))}
-        <a href="/restaurant">Register a restaurant ↗</a>
       </div>
     </footer>
   );
