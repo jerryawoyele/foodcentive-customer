@@ -1,3 +1,4 @@
+import { WatchVideo } from "./Browse";
 import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
 import { useContext, useEffect, useState } from "react";
@@ -474,9 +475,11 @@ function CampaignPage({
           {entry ? (
             <>
               <p>Video · {entry.status}</p>
-              <a href={entry.url} target="_blank" rel="noreferrer">
-                View your video ↗
-              </a>
+              <WatchVideo
+                video={{ ...entry, ref: c.ref || "social", area: c.area }}
+              >
+                View your video
+              </WatchVideo>
             </>
           ) : !user ? (
             <button onClick={prompt}>Join campaign →</button>

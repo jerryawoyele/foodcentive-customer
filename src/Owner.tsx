@@ -1,3 +1,4 @@
+import { WatchVideo } from "./Browse";
 import { Spending } from "./Budget";
 import { useState, useContext, useEffect } from "react";
 import { api, Form, Details, PageSkeleton, type Account } from "./ui";
@@ -171,9 +172,15 @@ export default function Owner() {
                         <h3>
                           {e.title} · {e.status}
                         </h3>
-                        <a href={e.url} target="_blank" rel="noreferrer">
-                          Watch video ↗
-                        </a>
+                        <WatchVideo
+                          video={{
+                            ...e,
+                            restaurant: account.restaurant,
+                            area: account.area,
+                          }}
+                        >
+                          Watch video
+                        </WatchVideo>
                         <p>
                           {e.email} · {e.published}
                         </p>

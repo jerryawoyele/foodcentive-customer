@@ -224,16 +224,6 @@ header .bag-link {
 .clip-item button.clip-card {
   width: 100%;
 }
-.clip-corner {
-  pointer-events: none;
-  position: absolute;
-  inset: 0 0 auto;
-  aspect-ratio: 2/3;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: clamp(5px, 1vw, 12px);
-}
 button.meal-plus {
   display: grid;
   place-items: center;
@@ -258,10 +248,6 @@ button.meal-plus:hover {
   position: absolute;
   right: 18px;
   top: 18px;
-}
-.clip-corner .meal-plus {
-  width: clamp(33px, 4vw, 44px);
-  height: clamp(33px, 4vw, 44px);
 }
 .reelbar .meal-plus {
   width: 42px;
@@ -348,40 +334,13 @@ button.meal-plus:hover {
   }
 }
 
-.dish-grid .meal-watch {
-  display: grid;
+.dish-grid .meal-preview button.clip-card {
   width: 100%;
-  background: var(--ink);
-  color: white;
-  border-radius: 16px;
-  padding: 0;
-  margin: 0 0 14px;
-  overflow: hidden;
-  text-align: left;
+  margin-bottom: 14px;
 }
-.meal-watch img,
-.meal-watch span {
-  grid-area: 1/1;
+.meal-preview .clip-frame {
+  aspect-ratio: 2/3;
 }
-.meal-watch img {
-  width: 100%;
-  height: 155px;
-  object-fit: cover;
-}
-.meal-watch span {
-  justify-self: start;
-  align-self: end;
-  margin: 10px;
-  background: #25172de0;
-  padding: 8px 12px;
-  border-radius: 18px;
-  font-size: 13px;
-}
-.meal-watch:hover span {
-  background: var(--lime);
-  color: var(--ink);
-}
-
 main.grid-page {
   padding-bottom: 24px;
   min-height: 0;
@@ -457,6 +416,18 @@ main.grid-page {
   border: 0;
 }
 .info-page .info-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+button.watch-link {
+  display: block;
+  width: fit-content;
+  min-height: 44px;
+  padding: 8px 0;
+  margin: 0;
+  background: transparent;
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

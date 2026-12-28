@@ -303,7 +303,7 @@ dialog p {
   width: 18px;
   color: #62566a;
 }
-:is(.clip-card, a.campaign-tile, .shops a, .foods article > a, .meal-watch, .manage) {
+:is(.clip-card, a.campaign-tile, .shops a, .foods article > a, .meal-preview, .manage) {
   -webkit-user-select: none;
   user-select: none;
 }

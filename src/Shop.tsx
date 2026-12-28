@@ -1,3 +1,4 @@
+import { WatchVideo } from "./Browse";
 import sampleMeals from "../sample-meals.json";
 import { createPortal } from "react-dom";
 import {
@@ -425,6 +426,30 @@ export function VideoOrder({ id, store }: { id: number; store: string }) {
   const m = useContext(Food).meals?.find((x) => x.id === id && x.ref === store);
   return m ? <Buy meal={m} /> : null;
 }
+export function menuSelection(
+  meals: Meal[] | undefined,
+  {
+    store,
+    search = "",
+    category = "",
+    sort = "",
+  }: { store?: string; search?: string; category?: string; sort?: string },
+  filter = "",
+) {
+  const dishes = meals?.filter(
+    (m) =>
+      (!store || m.ref === store) &&
+      [m.name, m.restaurant, m.description, m.category, m.area]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()) &&
+      (!category || m.category.toLowerCase().includes(category.toLowerCase())),
+  );
+  const visible = dishes?.filter((m) => !filter || m.category === filter);
+  if (sort === "price") visible?.sort((a, b) => a.price - b.price);
+  if (sort === "name") visible?.sort((a, b) => a.name.localeCompare(b.name));
+  return visible;
+}
 export function Menu({
   heading,
   preview,
@@ -445,18 +470,11 @@ export function Menu({
   const { meals, error } = useContext(Food);
   const [filter, choose] = useState("");
 
-  const dishes = meals?.filter(
-    (m) =>
-      (!store || m.ref === store) &&
-      [m.name, m.restaurant, m.description, m.category, m.area]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.trim().toLowerCase()) &&
-      (!category || m.category.toLowerCase().includes(category.toLowerCase())),
+  const visible = menuSelection(
+    meals,
+    { store, search, category, sort },
+    filter,
   );
-  const visible = dishes?.filter((m) => !filter || m.category === filter);
-  if (sort === "price") visible?.sort((a, b) => a.price - b.price);
-  if (sort === "name") visible?.sort((a, b) => a.name.localeCompare(b.name));
   return (
     <section className="shop-menu">
       {heading ?? <h2>Menu</h2>}
@@ -1214,9 +1232,19 @@ export function Kitchen({ orders }: { orders: boolean }) {
               {!data.videos.length && <p>No approved videos yet.</p>}
               {data.videos.map((v) => (
                 <article key={v.id + "-" + v.meal}>
-                  <a href={v.url} target="_blank" rel="noreferrer">
-                    {v.title} · Watch video #{v.id} ↗
-                  </a>
+                  <WatchVideo
+                    video={{
+                      id: v.id,
+                      title: v.title,
+                      url: v.url,
+                      restaurant:
+                        stores?.find((s) => s.ref === ref)?.restaurant ||
+                        "Restaurant",
+                      status: "Approved",
+                    }}
+                  >
+                    {v.title} · Watch video #{v.id}
+                  </WatchVideo>
                   <Form
                     submit={async (fields) => {
                       await shop("link", {

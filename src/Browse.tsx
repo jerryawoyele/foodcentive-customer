@@ -1,5 +1,5 @@
 import sampleMeals from "../sample-meals.json";
-import { VideoOrder, Menu, Food } from "./Shop";
+import { VideoOrder, Menu, Food, menuSelection } from "./Shop";
 import Choice from "./Choice";
 import { TabSkeleton, PageSkeleton } from "./ui";
 import {
@@ -183,7 +183,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
             <h3>{s.title}</h3>
             <p>
               {s.url
-                ? "Approved campaign entry"
+                ? (s.status || "Approved") + " campaign entry"
                 : [
                     "The rice tastes properly smoky. Get extra plantain!",
                     "Crispy edges, soft bun. Worth the mess.",
@@ -211,9 +211,9 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
               >
                 View restaurant ↗
               </a>
-            ) : (
+            ) : s.campaign ? (
               <a href={"/campaigns/" + s.campaign}>View campaign ↗</a>
-            )}
+            ) : null}
           </div>
         )}
         <button
@@ -651,7 +651,7 @@ function ClipPlaceholder() {
   );
 }
 
-function useViewer(items: Story[]) {
+function useViewer(items: Story[], resume = true) {
   const viewer = useRef<HTMLDialogElement>(null);
   const [selected, pick] = useState<number | null>(null);
   const [playlist, setPlaylist] = useState<Story[]>([]);
@@ -661,6 +661,7 @@ function useViewer(items: Story[]) {
     pick(i);
   }
   useEffect(() => {
+    if (!resume) return;
     const target =
       history.state?.story ?? new URLSearchParams(location.search).get("watch");
     if (!target) return;
@@ -699,6 +700,27 @@ function useViewer(items: Story[]) {
     ),
   };
 }
+export function WatchVideo({
+  video,
+  children,
+}: {
+  video: Pick<Story, "id" | "url" | "title" | "restaurant" | "status"> &
+    Partial<Pick<Story, "ref" | "area" | "campaign">>;
+  children: React.ReactNode;
+}) {
+  const { open, dialog } = useViewer(
+    [{ ref: "", area: "", score: 0, ...video }],
+    false,
+  );
+  return (
+    <>
+      <button type="button" className="watch-link" onClick={() => open(0)}>
+        {children}
+      </button>
+      {dialog}
+    </>
+  );
+}
 function DiscoverMeals({
   items,
   ...options
@@ -709,26 +731,30 @@ function DiscoverMeals({
   sort: string;
   heading: React.ReactNode;
 }) {
-  const { open, dialog } = useViewer(items);
   const { meals } = useContext(Food);
   const linked = (story: Story, meal: { id: number; ref: string }) =>
     story.meal === meal.id && story.ref === meal.ref;
   const standalone = items.filter((s) => !meals?.some((m) => linked(s, m)));
+  const playlist = [
+    ...(menuSelection(meals, options) ?? []).flatMap((m) =>
+      items.filter((s) => linked(s, m)),
+    ),
+    ...standalone,
+  ];
+  const { grid, card, dialog } = useVideoCards(playlist, playlist.length);
   function watch(s: Story) {
     return (
-      <button
-        key={key(s)}
-        className="meal-watch"
-        onClick={() => open(items.indexOf(s))}
-        aria-label={"Watch " + s.title}
-      >
-        {!s.url && <img src={photo(s)} alt="" loading="lazy" />}
-        <span>▶ {s.url ? s.title : "Watch video"}</span>
-      </button>
+      <div key={key(s)} className="meal-preview">
+        {card(
+          s,
+          playlist.indexOf(s),
+          s.url ? <strong>{s.title}</strong> : null,
+        )}
+      </div>
     );
   }
   return (
-    <>
+    <div ref={grid}>
       <Menu
         {...options}
         preview={(m) => items.filter((s) => linked(s, m)).map(watch)}
@@ -745,58 +771,15 @@ function DiscoverMeals({
           ))}
       </Menu>
       {dialog}
-    </>
+    </div>
   );
 }
-function Foods({ items }: { items: Story[] }) {
-  const { open, dialog } = useViewer(items);
-  return (
-    <>
-      <div className="foods">
-        {items.map((s, i) => (
-          <article key={key(s)}>
-            <a
-              href={"/?watch=" + key(s)}
-              onClick={(e) => {
-                if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  open(i);
-                }
-              }}
-            >
-              {s.url ? (
-                <div className="poster">Campaign video ↗</div>
-              ) : (
-                <img src={photo(s)} loading="lazy" alt="" />
-              )}
-              <h3>{s.title}</h3>
-            </a>
-            {s.meal ? (
-              <VideoOrder id={s.meal} store={s.ref} />
-            ) : (
-              <SaveVideo story={key(s)} />
-            )}
-            <a href={storeLink(s)}>{s.restaurant}</a>
-            {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
-          </article>
-        ))}
-      </div>
-      {dialog}
-    </>
-  );
-}
-export function VideoGrid({
-  items,
-  profile = false,
-  saved = false,
-}: {
-  items: Story[];
-  profile?: boolean;
-  saved?: boolean;
-}) {
-  const [limit, more] = useState(12);
+function useVideoCards(
+  items: Story[],
+  ready: number,
+  onCover?: (id: string) => void,
+) {
   const { selected, open, dialog } = useViewer(items);
-  const { meals: menu } = useContext(Food);
 
   const { user } = useContext(Customer);
   const grid = useRef<HTMLDivElement>(null);
@@ -833,37 +816,15 @@ export function VideoGrid({
     };
   }, []);
 
-  const count = Math.min(limit, items.length);
-  const [released, release] = useState(2);
-  const ready = profile ? count : Math.min(released, count);
-  const [finished, finish] = useState<Set<string>>(() => new Set());
-  const settled = items
-    .slice(Math.max(0, ready - 2), ready)
-    .every((s) => !coverFor(s) || finished.has(key(s)));
-  // Only request the next pair near the viewport. Don't stall on a slow image.
-  useEffect(() => {
-    if (ready >= count) return;
-    const next = grid.current?.querySelector(".clip-placeholder");
-    if (!next) return;
-    let timer: number | undefined;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        window.clearTimeout(timer);
-        if (entry.isIntersecting)
-          timer = window.setTimeout(
-            () => release(ready + 2),
-            settled ? 80 : 1800,
-          );
-      },
-      { rootMargin: "240px" },
-    );
-    observer.observe(next);
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timer);
-    };
-  }, [ready, count, settled]);
-
+  const identity = items.map(key).join("|");
+  useLayoutEffect(() => {
+    played.current.clear();
+    failed.current.clear();
+    chosen.current = null;
+    cancelHold();
+    setVisible([]);
+    setPreview(null);
+  }, [identity]);
   useEffect(() => {
     if (!enabled) {
       cancelHold();
@@ -918,7 +879,7 @@ export function VideoGrid({
       window.removeEventListener("resize", observeGrid);
       observer.disconnect();
     };
-  }, [enabled, ready]);
+  }, [enabled, ready, identity]);
 
   function playable(i: number) {
     const story = items[i];
@@ -985,6 +946,148 @@ export function VideoGrid({
     );
     return () => window.clearTimeout(timer);
   }, [enabled, preview, external]);
+
+  function card(s: Story, i: number, caption?: React.ReactNode) {
+    const cover = coverFor(s);
+    return (
+      <button
+        type="button"
+        key={key(s)}
+        className="clip-card"
+        aria-label={caption ? undefined : "Watch " + s.title}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse" || e.pointerType === "pen")
+            prioritize(i);
+        }}
+        onPointerDown={(e) => {
+          cancelHold();
+          held.current = false;
+          if (!e.isPrimary || !enabled || !playable(i)) return;
+          holdTimer.current = window.setTimeout(() => {
+            held.current = true;
+            prioritize(i);
+          }, 250);
+        }}
+        onPointerUp={cancelHold}
+        onPointerCancel={cancelHold}
+        onPointerLeave={cancelHold}
+        onContextMenu={(e) => {
+          if (held.current) e.preventDefault();
+        }}
+        onClick={(e) => {
+          if (e.detail && held.current) {
+            held.current = false;
+            return;
+          }
+          open(i);
+        }}
+      >
+        <span className="clip-frame" data-index={i}>
+          {cover ? (
+            <img
+              loading={i < 2 ? "eager" : "lazy"}
+              fetchPriority={i < 2 ? "high" : "low"}
+              onLoad={() => onCover?.(key(s))}
+              onError={(e) => {
+                e.currentTarget.hidden = true;
+                onCover?.(key(s));
+              }}
+              decoding="async"
+              src={cover}
+              alt=""
+            />
+          ) : (
+            <span className="clip-label">{s.restaurant}</span>
+          )}
+
+          {enabled &&
+            preview === i &&
+            (!s.url ? (
+              <video
+                className="grid-preview"
+                muted
+                playsInline
+                autoPlay
+                loop={
+                  automatic &&
+                  !visible.some(
+                    (j) => j !== i && playable(j) && !failed.current.has(j),
+                  )
+                }
+                onEnded={advance}
+                onError={() => {
+                  failed.current.add(i);
+                  advance();
+                }}
+                src={clips["../reel" + s.id + ".mp4"]}
+              />
+            ) : embed(s.url) && !s.url.includes("instagram.com") ? (
+              <iframe
+                className="grid-preview"
+                tabIndex={-1}
+                title={s.title}
+                aria-hidden="true"
+                allow="autoplay"
+                src={
+                  embed(s.url) +
+                  "?autoplay=1&mute=1&muted=1&controls=0&playsinline=1"
+                }
+              />
+            ) : null)}
+          <svg className="clip-badge" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="22" height="22" x="1" y="1" rx="6" fill="white" />
+            <path fill="#25172d" d="M9 6.5v11L18 12z" />
+          </svg>
+        </span>
+        {caption}
+      </button>
+    );
+  }
+  return { grid, dialog, card };
+}
+export function VideoGrid({
+  items,
+  profile = false,
+}: {
+  items: Story[];
+  profile?: boolean;
+}) {
+  const [limit, more] = useState(12);
+  const { meals: menu } = useContext(Food);
+  const count = Math.min(limit, items.length);
+  const [released, release] = useState(2);
+  const ready = Math.min(released, count);
+  const [finished, finish] = useState<Set<string>>(() => new Set());
+  const settled = items
+    .slice(Math.max(0, ready - 2), ready)
+    .every((s) => !coverFor(s) || finished.has(key(s)));
+  // Only request the next pair near the viewport. Don't stall on a slow image.
+  useEffect(() => {
+    if (ready >= count) return;
+    const next = grid.current?.querySelector(".clip-placeholder");
+    if (!next) return;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        window.clearTimeout(timer);
+        if (entry.isIntersecting)
+          timer = window.setTimeout(
+            () => release(ready + 2),
+            settled ? 80 : 1800,
+          );
+      },
+      { rootMargin: "240px" },
+    );
+    observer.observe(next);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [ready, count, settled]);
+
+  const { grid, dialog, card } = useVideoCards(items, ready, (id) =>
+    finish((old) => new Set(old).add(id)),
+  );
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1007,125 +1110,26 @@ export function VideoGrid({
     <>
       <div ref={grid} className={"clip-grid" + (profile ? " compact" : "")}>
         {items.slice(0, limit).map((s, i) => {
-          const cover = coverFor(s);
           if (i >= ready) return <ClipPlaceholder key={key(s)} />;
           return (
             <div key={key(s)} className="clip-item">
-              <button
-                className="clip-card"
-                onPointerEnter={(e) => {
-                  if (e.pointerType === "mouse" || e.pointerType === "pen")
-                    prioritize(i);
-                }}
-                onPointerDown={(e) => {
-                  cancelHold();
-                  held.current = false;
-                  if (!e.isPrimary || !enabled || !playable(i)) return;
-                  holdTimer.current = window.setTimeout(() => {
-                    held.current = true;
-                    prioritize(i);
-                  }, 250);
-                }}
-                onPointerUp={cancelHold}
-                onPointerCancel={cancelHold}
-                onPointerLeave={cancelHold}
-                onContextMenu={(e) => {
-                  if (held.current) e.preventDefault();
-                }}
-                onClick={(e) => {
-                  if (e.detail && held.current) {
-                    held.current = false;
-                    return;
-                  }
-                  open(i);
-                }}
-              >
-                <span className="clip-frame" data-index={i}>
-                  {cover ? (
-                    <img
-                      loading={i < 2 ? "eager" : "lazy"}
-                      fetchPriority={i < 2 ? "high" : "low"}
-                      onLoad={() => finish((old) => new Set(old).add(key(s)))}
-                      onError={(e) => {
-                        e.currentTarget.hidden = true;
-                        finish((old) => new Set(old).add(key(s)));
-                      }}
-                      decoding="async"
-                      src={cover}
-                      alt=""
-                    />
-                  ) : (
-                    <span className="clip-label">{s.restaurant}</span>
-                  )}
-
-                  {enabled &&
-                    preview === i &&
-                    (!s.url ? (
-                      <video
-                        className="grid-preview"
-                        muted
-                        playsInline
-                        autoPlay
-                        loop={
-                          automatic &&
-                          !visible.some(
-                            (j) =>
-                              j !== i && playable(j) && !failed.current.has(j),
-                          )
-                        }
-                        onEnded={advance}
-                        onError={() => {
-                          failed.current.add(i);
-                          advance();
-                        }}
-                        src={clips["../reel" + s.id + ".mp4"]}
-                      />
-                    ) : embed(s.url) && !s.url.includes("instagram.com") ? (
-                      <iframe
-                        className="grid-preview"
-                        tabIndex={-1}
-                        title={s.title}
-                        aria-hidden="true"
-                        allow="autoplay"
-                        src={
-                          embed(s.url) +
-                          "?autoplay=1&mute=1&muted=1&controls=0&playsinline=1"
-                        }
-                      />
-                    ) : null)}
-                  <svg
-                    className="clip-badge"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <rect
-                      width="22"
-                      height="22"
-                      x="1"
-                      y="1"
-                      rx="6"
-                      fill="white"
-                    />
-                    <path fill="#25172d" d="M9 6.5v11L18 12z" />
-                  </svg>
-                </span>
-                <strong>{s.title}</strong>
-                {!profile &&
-                  s.meal &&
-                  menu
-                    ?.filter((m) => m.id === s.meal && m.ref === s.ref)
-                    .map((m) => (
-                      <span className="clip-price" key={m.id}>
-                        ₦{m.price.toLocaleString("en-NG")}
-                        {m.id < 0 ? " · Sample" : ""}
-                      </span>
-                    ))}
-                <small>{s.status || s.restaurant}</small>
-              </button>
-              {profile && !saved && s.meal && (
-                <div className="clip-corner">
-                  <VideoOrder id={s.meal} store={s.ref} />
-                </div>
+              {card(
+                s,
+                i,
+                <>
+                  {" "}
+                  <strong>{s.title}</strong>
+                  {s.meal &&
+                    menu
+                      ?.filter((m) => m.id === s.meal && m.ref === s.ref)
+                      .map((m) => (
+                        <span className="clip-price" key={m.id}>
+                          ₦{m.price.toLocaleString("en-NG")}
+                          {m.id < 0 ? " · Sample" : ""}
+                        </span>
+                      ))}
+                  <small>{s.status || s.restaurant}</small>
+                </>,
               )}
             </div>
           );
@@ -1158,7 +1162,7 @@ export function ProfileClips({ liked = false }: { liked?: boolean }) {
         score: 0,
       }));
   return items.length ? (
-    <VideoGrid items={items} profile saved={liked} />
+    <VideoGrid items={items} profile />
   ) : (
     <p>No videos available yet.</p>
   );
@@ -1429,7 +1433,7 @@ export default function Browse({ discover }: { discover: boolean }) {
               ]}
             />
           </div>
-          <Foods items={meals} />
+          <VideoGrid items={meals} />
           {!meals.length && <p>No videos available yet.</p>}
         </>
       )}

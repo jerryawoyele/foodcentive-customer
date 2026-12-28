@@ -1,3 +1,4 @@
+import { WatchVideo } from "./Browse";
 import { Inbox } from "./Info";
 import { Spending } from "./Budget";
 import Choice from "./Choice";
@@ -266,7 +267,8 @@ export default function Admin() {
           </button>
         </div>
       </div>
-      <Inbox/><div className="admin-tabs">
+      <Inbox />
+      <div className="admin-tabs">
         {sections.map((s) => (
           <button
             key={s}
@@ -439,9 +441,17 @@ export default function Admin() {
                     Campaign {r.start} – {r.end} · Reported publication{" "}
                     {r.published}
                   </small>
-                  <a href={r.url} target="_blank" rel="noreferrer">
-                    Watch original ↗
-                  </a>
+                  <WatchVideo
+                    video={{
+                      id: Number(r.id),
+                      url: r.url,
+                      title: r.title,
+                      restaurant: r.restaurant,
+                      status: r.status,
+                    }}
+                  >
+                    Watch video
+                  </WatchVideo>
                 </div>
                 <div className="decisions">
                   {state !== "Approved" &&

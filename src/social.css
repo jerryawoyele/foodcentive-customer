@@ -370,7 +370,8 @@ main.grid-page {
   gap: 20px 8px;
   align-items: start;
 }
-.clip-grid button.clip-card {
+.clip-grid button.clip-card,
+.meal-preview button.clip-card {
   border: 0;
   min-width: 0;
   padding: 0;
