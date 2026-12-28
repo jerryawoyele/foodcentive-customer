@@ -195,7 +195,6 @@ export default function Admin() {
           {user ? (
             <>
               <p>This account doesn’t have admin access.</p>
-              <a href="/profile">Return to Profile</a>
             </>
           ) : (
             <>

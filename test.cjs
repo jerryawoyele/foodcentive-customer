@@ -26,6 +26,23 @@ server.listen(0, "127.0.0.1", async () => {
       return result;
     };
 
+    // A Pages rewrite to /index.html triggers a permanent redirect to /.
+    const rewrites = require("node:fs")
+      .readFileSync(
+        require("node:path").join(__dirname, "public", "_redirects"),
+        "utf8",
+      )
+      .trim()
+      .split(/\r?\n/);
+    for (const path of [
+      "/admin",
+      "/profile",
+      "/settings",
+      "/campaigns",
+      "/campaigns/:id",
+    ]) {
+      assert.ok(rewrites.includes(path + " / 200"), path);
+    }
     process.env.FOODCENTIVE_ADMIN_EMAIL = "admin@gmail.com";
     const google = async (email, expected = 200) => {
       const { nonce, clientId } = await call("google-config");

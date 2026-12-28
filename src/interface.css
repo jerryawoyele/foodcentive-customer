@@ -613,18 +613,10 @@ body:has(main.trending) {
 }
 .kitchen[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
-  background: var(--lime);
-  color: var(--ink);
-}
-.kitchen:hover .chevron {
-  background: var(--lime);
-  color: var(--ink);
 }
 @media (prefers-reduced-motion: no-preference) {
   .chevron {
-    transition:
-      transform 0.2s ease,
-      background 0.2s ease;
+    transition: transform 0.2s ease;
   }
   .more {
     animation: reveal 0.2s ease-out;
@@ -835,7 +827,8 @@ button.launch-campaign {
 .artwork img {
   display: block;
   width: 100%;
-  max-height: 36dvh;
+  max-height: 36vh;
+  max-height: 36svh;
   object-fit: contain;
   border-radius: 14px;
   background: #25172d08;

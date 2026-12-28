@@ -588,7 +588,8 @@ dialog.watch-dialog {
     height: auto;
     aspect-ratio: auto;
     object-fit: contain;
-    max-height: 48dvh;
+    max-height: 48vh;
+    max-height: 48svh;
     border-radius: 14px;
     background: #faf7ed;
   }

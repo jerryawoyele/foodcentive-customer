@@ -72,6 +72,8 @@ const customerPages = new Set([
   "/orders",
   "/bag",
   "/sign-in",
+  "/admin",
+  "/settings",
   ...pages,
   "/checkout",
   "/trending",
@@ -79,9 +81,13 @@ const customerPages = new Set([
   "/profile",
   "/campaigns",
 ]);
+const campaignPath = /^\/campaigns\/(\d+)\/?$/;
+const internalPage = (path: string) =>
+  customerPages.has(path) || campaignPath.test(path);
+const pageKey = () => location.pathname + location.search + location.hash;
 function App() {
-  const [page, setPage] = useState(() => location.pathname + location.search);
-  const detail = /^\/campaigns\/(\d+)\/?$/.exec(location.pathname);
+  const [page, setPage] = useState(pageKey);
+  const detail = campaignPath.exec(location.pathname);
   const route = detail
     ? "/campaigns"
     : location.hash === "#owner"
@@ -113,12 +119,12 @@ function App() {
       ];
 
   useEffect(() => {
-    if (restaurant || !customerPages.has(location.pathname) || detail) return;
+    if (restaurant || !internalPage(location.pathname)) return;
     function switchPage() {
       document
         .querySelectorAll<HTMLDialogElement>("dialog[open]")
         .forEach((d) => d.close());
-      flushSync(() => setPage(location.pathname + location.search));
+      flushSync(() => setPage(pageKey()));
       window.scrollTo({ top: 0, behavior: "instant" });
     }
     function navigate(event: MouseEvent) {
@@ -138,8 +144,8 @@ function App() {
         link.target ||
         link.hasAttribute("download") ||
         link.origin !== location.origin ||
-        link.hash ||
-        !customerPages.has(link.pathname) ||
+        (link.hash && link.hash !== "#campaigns") ||
+        !internalPage(link.pathname) ||
         link.href === location.href
       )
         return;
@@ -325,7 +331,12 @@ function App() {
           ) : route === "/menu" || route === "/restaurant-orders" ? (
             <Kitchen orders={route === "/restaurant-orders"} />
           ) : route === "/admin" ? (
-            <Admin />
+            <>
+              <a className="back-link" href="/profile">
+                <Icon name="Back" /> Back to profile
+              </a>
+              <Admin />
+            </>
           ) : route === "/restaurant" ? (
             <Register />
           ) : restaurant ? (

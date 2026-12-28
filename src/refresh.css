@@ -278,7 +278,8 @@ main .choice button[aria-checked="true"] {
 }
 .brief-card .artwork img {
   background: #f6f4fa;
-  max-height: 46dvh;
+  max-height: 46vh;
+  max-height: 46svh;
 }
 .brief-card .creator {
   background: var(--lav);
