@@ -70,6 +70,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
     (m) => m.id === s.meal && m.ref === s.ref,
   );
   const video = useRef<HTMLVideoElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false),
     [details, setDetails] = useState(false);
   useEffect(() => {
@@ -85,6 +86,16 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
     )
       clip.play().catch(() => {});
   }, [active, user?.autoplay, user === undefined]);
+  useEffect(() => {
+    if (!active || !details) return;
+    const viewer = bar.current?.closest("dialog");
+    function dismiss(event: Event) {
+      event.preventDefault();
+      setDetails(false);
+    }
+    viewer?.addEventListener("cancel", dismiss);
+    return () => viewer?.removeEventListener("cancel", dismiss);
+  }, [active, details]);
   return (
     <section className="reel" aria-label={s.title} aria-hidden={!active}>
       {s.url ? (
@@ -137,8 +148,15 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           )}
           <button
             className="play"
-            aria-label={playing ? "Pause video" : "Play video"}
+            aria-label={
+              details
+                ? "Close video details"
+                : playing
+                  ? "Pause video"
+                  : "Play video"
+            }
             onClick={() => {
+              if (details) return setDetails(false);
               const v = video.current;
               if (v) v.paused ? v.play().catch(() => {}) : v.pause();
             }}
@@ -149,7 +167,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           <span className="timeline" aria-hidden="true" />
         </>
       )}
-      <div className="reelbar">
+      {s.url && details && (
+        <button
+          className="play"
+          aria-label="Close video details"
+          onClick={() => setDetails(false)}
+        />
+      )}
+      <div ref={bar} className="reelbar">
         {details && (
           <div className="more">
             <h3>{s.title}</h3>
