@@ -678,30 +678,52 @@ export function VideoGrid({
       setVisible([]);
       return;
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const leaving = entries.some(
-          (e) =>
-            !e.isIntersecting &&
-            Number((e.target as HTMLElement).dataset.index) === chosen.current,
-        );
-        if (leaving) chosen.current = null;
-        setVisible((old) => {
-          const next = new Set(old);
-          for (const e of entries) {
-            const i = Number((e.target as HTMLElement).dataset.index);
-            if (e.intersectionRatio >= 0.55) next.add(i);
-            else next.delete(i);
-          }
-          return [...next];
-        });
-      },
-      { threshold: [0, 0.55], rootMargin: "-60px 0px -64px" },
+    const header = document.querySelector("header");
+    const nav = header?.querySelector("nav");
+    const frames = grid.current?.querySelectorAll<HTMLElement>(
+      ".clip-frame[data-index]",
     );
-    grid.current
-      ?.querySelectorAll(".clip-frame[data-index]")
-      .forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    let observer: IntersectionObserver;
+    function observeGrid() {
+      observer?.disconnect();
+      const top = header?.offsetHeight ?? 0;
+      const bottom =
+        nav && getComputedStyle(nav).position === "fixed"
+          ? nav.offsetHeight
+          : 0;
+      // A tall card may never fit completely in a landscape viewport.
+      const height = Math.max(1, window.innerHeight - top - bottom);
+      const frameHeight = frames?.[0]?.offsetHeight || height;
+      const threshold = Math.min(0.55, (0.55 * height) / frameHeight);
+      const inView = new Set<number>();
+      const current = new IntersectionObserver(
+        (entries) => {
+          if (observer !== current) return;
+          for (const entry of entries) {
+            const i = Number((entry.target as HTMLElement).dataset.index);
+            if (entry.isIntersecting && entry.intersectionRatio >= threshold) {
+              inView.add(i);
+            } else {
+              inView.delete(i);
+              if (chosen.current === i) chosen.current = null;
+            }
+          }
+          setVisible([...inView]);
+        },
+        {
+          threshold: [0, threshold],
+          rootMargin: "-" + top + "px 0px -" + bottom + "px",
+        },
+      );
+      observer = current;
+      frames?.forEach((frame) => observer.observe(frame));
+    }
+    observeGrid();
+    window.addEventListener("resize", observeGrid);
+    return () => {
+      window.removeEventListener("resize", observeGrid);
+      observer.disconnect();
+    };
   }, [enabled, ready]);
 
   function playable(i: number) {
@@ -731,12 +753,15 @@ export function VideoGrid({
       setPreview(null);
       return;
     }
+    const firstPreview = played.current.size === 0;
     let pool = choices.filter((i) => !played.current.has(i));
     if (!pool.length) {
       played.current.clear();
       pool = choices;
     }
-    const next = pool[Math.floor(Math.random() * pool.length)];
+    const next = firstPreview
+      ? Math.min(...pool)
+      : pool[Math.floor(Math.random() * pool.length)];
     played.current.add(next);
     setPreview(next);
   }
