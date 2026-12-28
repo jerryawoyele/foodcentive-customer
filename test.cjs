@@ -195,6 +195,16 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal((await call("profile")).user, null);
     await google(diner);
     assert.deepEqual((await call("profile")).user.likes, ["sample-0"]);
+    await call("like", { ...like, liked: false });
+    assert.deepEqual((await call("profile")).user.likes, []);
+    await call("like", like);
+    const share = await fetch(url + "foodcentive-share.jpg");
+    assert.equal(share.status, 200);
+    assert.match(share.headers.get("content-type"), /image\/jpeg/);
+    assert.match(
+      await (await fetch(url)).text(),
+      /og:image" content="https:\/\/foodcentive.pages.dev\/foodcentive-share.jpg/,
+    );
 
     const photo = "data:image/jpeg;base64,/9j/" + "A".repeat(140);
     await call("join", { id, purchased: start }, "", 400);

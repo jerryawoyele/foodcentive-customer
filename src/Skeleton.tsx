@@ -68,7 +68,7 @@ function ProfileShell() {
         <article className="sk-login">
           <Bar shape="circle" />
           <h1>Your profile</h1>
-          <p>Sign in to set your area, like videos and join campaigns.</p>
+          <p>Sign in to save videos and join campaigns.</p>
           <Bar shape="field" />
           <Bar shape="field" />
           <Bar shape="field" />
@@ -90,7 +90,7 @@ function ProfileShell() {
         <Bar shape="name" />
         <Bar shape="short" />
         <div className="counts">
-          {["Videos", "Campaigns", "Liked"].map((i) => (
+          {["Videos", "Campaigns", "Save"].map((i) => (
             <div className="sk-count" key={i}>
               <Bar />
               <small>{i}</small>

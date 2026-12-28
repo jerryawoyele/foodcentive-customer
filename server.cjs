@@ -766,7 +766,7 @@ const server = createServer(async (req, res) => {
     if (
       !page &&
       !asset &&
-      !["manifest.webmanifest", "favicon.svg"].includes(file)
+      !["manifest.webmanifest", "favicon.svg","foodcentive-share.jpg"].includes(file)
     )
       return reply(404, {});
     const name = page ? "index.html" : file;

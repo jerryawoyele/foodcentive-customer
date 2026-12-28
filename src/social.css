@@ -894,7 +894,7 @@ article > .sk.field,
 }
 
 .watch-dialog[data-pull] {
-  transform-origin: center 65%;
+  transform-origin: center;
   will-change: transform, opacity;
 }
 .watch-dialog[data-pull="close"]::backdrop {
@@ -917,4 +917,18 @@ article > .sk.field,
 /* Leave the edges available to the viewer around cross-origin players. */
 .watch-dialog .social-player iframe {
   max-width: calc(100% - 44px);
+}
+
+.reelbar .more .heart {
+  float: right;
+  margin: 4px 0 8px 12px;
+  background: #ffffff21;
+  color: white;
+  border: 0;
+}
+.reelbar .more .heart[aria-pressed="true"] {
+  color: var(--lime);
+}
+.reelbar .more .heart svg {
+  stroke-linejoin: round;
 }

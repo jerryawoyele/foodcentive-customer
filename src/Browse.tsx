@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Customer, Heart } from "./Customer";
+import { Customer, SaveVideo } from "./Customer";
 import { api, Icon } from "./ui";
 type Store = { ref: string; restaurant: string; area: string };
 type Story = Store & {
@@ -177,6 +177,9 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
       <div ref={bar} className="reelbar">
         {details && (
           <div className="more">
+            {(!s.status || s.status === "Approved") && (
+              <SaveVideo story={key(s)} />
+            )}
             <h3>{s.title}</h3>
             <p>
               {s.url
@@ -327,18 +330,18 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let dismissTimer = 0;
     let closing = false;
-    function pull(dx: number) {
+    function pull(dx: number, dy: number) {
       if (!viewer || closing) return;
       window.clearTimeout(dismissTimer);
-      const fraction = Math.min(1, Math.abs(dx) / viewer.clientWidth);
+      const fraction = Math.min(1, Math.hypot(dx, dy) / viewer.clientWidth);
       viewer.dataset.pull = "drag";
       if (!reduced.matches) {
         viewer.style.transform =
           "translate3d(" +
           dx * 0.55 +
           "px," +
-          fraction * 14 +
-          "%,0) scale(" +
+          dy * 0.55 +
+          "px,0) scale(" +
           (1 - fraction * 0.45) +
           ")";
         viewer.style.borderRadius = 24 + fraction * 32 + "px";
@@ -354,18 +357,23 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       viewer.style.removeProperty("opacity");
       viewer.style.removeProperty("border-radius");
     }
-    function releasePull(dx: number, elapsed: number) {
+    function releasePull(dx: number, dy: number, elapsed: number) {
       if (!viewer || closing) return;
-      const distance = Math.abs(dx);
+      const distance = Math.hypot(dx, dy);
       closing =
         distance >= Math.min(150, viewer.clientWidth * 0.24) ||
         (distance >= 38 && distance / Math.max(1, elapsed) > 0.55);
+      const direction = Math.max(1, distance);
       viewer.dataset.pull = closing ? "close" : "return";
       viewer.style.opacity = closing ? "0" : "1";
       viewer.style.removeProperty("border-radius");
       viewer.style.transform =
         closing && !reduced.matches
-          ? "translate3d(" + Math.sign(dx) * 35 + "%,32%,0) scale(0.45)"
+          ? "translate3d(" +
+            (dx / direction) * 38 +
+            "%," +
+            (dy / direction) * 38 +
+            "%,0) scale(0.4)"
           : "none";
       window.clearTimeout(dismissTimer);
       dismissTimer = window.setTimeout(
@@ -395,6 +403,18 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
         !target.closest(".reelbar, a, .dish-modal")
       );
     }
+    // A vertical swipe in the middle still scrolls the feed. The side
+    // strips also accept straight up/down pulls for dismissal.
+    function isPull(startX: number, dx: number, dy: number) {
+      if (!viewer) return false;
+      const bounds = viewer.getBoundingClientRect();
+      const edge = Math.min(48, bounds.width * 0.12);
+      return (
+        startX - bounds.left < edge ||
+        bounds.right - startX < edge ||
+        Math.abs(dx) >= Math.abs(dy) * 0.65
+      );
+    }
     function begin(e: TouchEvent) {
       if (e.touches.length !== 1 || nested(e.target)) {
         finish();
@@ -416,14 +436,14 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       if (
         !drag.moving &&
         !drag.sideways &&
-        Math.abs(dx) >= 8 &&
-        Math.abs(dx) > Math.abs(dy) * 1.25 &&
+        Math.hypot(dx, dy) >= 6 &&
+        isPull(drag.x, dx, dy) &&
         canPull(e.target)
       )
         drag.sideways = true;
       if (drag.sideways) {
         e.preventDefault();
-        pull(dx);
+        pull(dx, -dy);
         return;
       }
       if (!drag.moving) {
@@ -448,6 +468,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       if (swipe?.sideways) {
         releasePull(
           e?.type === "touchend" ? e.changedTouches[0].clientX - swipe.x : 0,
+          e?.type === "touchend" ? e.changedTouches[0].clientY - swipe.y : 0,
           (e?.timeStamp || 0) - swipe.time,
         );
         return;
@@ -490,20 +511,21 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       const dx = e.clientX - mouse.x;
       if (!mouse.moving) {
         if (Math.max(Math.abs(dx), Math.abs(e.clientY - mouse.y)) < 8) return;
-        if (Math.abs(dx) <= Math.abs(e.clientY - mouse.y) * 1.25) {
+        if (!isPull(mouse.x, dx, e.clientY - mouse.y)) {
           mouse = undefined;
           return;
         }
         mouse.moving = true;
         el!.setPointerCapture(e.pointerId);
       }
-      pull(dx);
+      pull(dx, e.clientY - mouse.y);
     }
     function pointerEnd(e: PointerEvent) {
       if (!mouse || e.pointerId !== mouse.id) return;
       if (mouse.moving)
         releasePull(
           e.type === "pointerup" ? e.clientX - mouse.x : 0,
+          e.type === "pointerup" ? e.clientY - mouse.y : 0,
           e.timeStamp - mouse.time,
         );
       mouse = undefined;
@@ -632,7 +654,9 @@ function ClipPlaceholder() {
 function useViewer(items: Story[]) {
   const viewer = useRef<HTMLDialogElement>(null);
   const [selected, pick] = useState<number | null>(null);
+  const [playlist, setPlaylist] = useState<Story[]>([]);
   function open(i: number) {
+    setPlaylist(items);
     viewer.current?.showModal();
     pick(i);
   }
@@ -668,7 +692,7 @@ function useViewer(items: Story[]) {
         </button>
         {selected !== null && (
           <div className="trending">
-            <Feed items={items} initial={selected} />
+            <Feed items={playlist} initial={selected} />
           </div>
         )}
       </dialog>
@@ -716,7 +740,7 @@ function DiscoverMeals({
               <a href={storeLink(s)}>
                 {s.restaurant} · {s.area}
               </a>
-              <Heart story={key(s)} />
+              <SaveVideo story={key(s)} />
             </article>
           ))}
       </Menu>
@@ -750,7 +774,7 @@ function Foods({ items }: { items: Story[] }) {
             {s.meal ? (
               <VideoOrder id={s.meal} store={s.ref} />
             ) : (
-              <Heart story={key(s)} />
+              <SaveVideo story={key(s)} />
             )}
             <a href={storeLink(s)}>{s.restaurant}</a>
             {!s.url && <p>₦{prices[s.id].toLocaleString("en-NG")} · Sample</p>}
@@ -764,9 +788,11 @@ function Foods({ items }: { items: Story[] }) {
 export function VideoGrid({
   items,
   profile = false,
+  saved = false,
 }: {
   items: Story[];
   profile?: boolean;
+  saved?: boolean;
 }) {
   const [limit, more] = useState(12);
   const { selected, open, dialog } = useViewer(items);
@@ -1096,7 +1122,7 @@ export function VideoGrid({
                     ))}
                 <small>{s.status || s.restaurant}</small>
               </button>
-              {profile && s.meal && (
+              {profile && !saved && s.meal && (
                 <div className="clip-corner">
                   <VideoOrder id={s.meal} store={s.ref} />
                 </div>
@@ -1121,7 +1147,7 @@ export function ProfileClips({ liked = false }: { liked?: boolean }) {
         .catch(() => fail(true));
   }, [liked]);
   if (!user) return null;
-  if (liked && error) return <p role="alert">Unable to load liked videos.</p>;
+  if (liked && error) return <p role="alert">Unable to load saved videos.</p>;
   if (liked && !list) return <TabSkeleton />;
   const items = liked
     ? list!.filter((s) => user.likes.includes(key(s)))
@@ -1132,7 +1158,7 @@ export function ProfileClips({ liked = false }: { liked?: boolean }) {
         score: 0,
       }));
   return items.length ? (
-    <VideoGrid items={items} profile />
+    <VideoGrid items={items} profile saved={liked} />
   ) : (
     <p>No videos available yet.</p>
   );
@@ -1249,7 +1275,7 @@ export default function Browse({ discover }: { discover: boolean }) {
     source === "posts"
       ? "/profile"
       : source === "liked"
-        ? "/profile?liked"
+        ? "/profile?saved"
         : source === "discover"
           ? "/discover"
           : "/";

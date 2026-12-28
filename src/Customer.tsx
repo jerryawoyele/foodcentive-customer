@@ -45,13 +45,13 @@ export const Customer = createContext<{
   prompt: () => void;
   like: (story: string) => void;
 }>({ user: undefined, prompt: () => {}, like: () => {} });
-export function Heart({ story }: { story: string }) {
+export function SaveVideo({ story }: { story: string }) {
   const { user, like } = useContext(Customer);
   const liked = !!user?.likes.includes(story);
   return (
     <button
       className="heart"
-      aria-label={liked ? "Unlike video" : "Like video"}
+      aria-label={liked ? "Remove from saved videos" : "Save video"}
       aria-pressed={liked}
       onClick={() => like(story)}
     >
@@ -63,7 +63,7 @@ export function Heart({ story }: { story: string }) {
         strokeWidth="2"
         fill={liked ? "currentColor" : "none"}
       >
-        <path d="M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z" />
+        <path d="M6 3H18V21L12 16L6 21Z" />
       </svg>
     </button>
   );
@@ -99,7 +99,7 @@ export function Profile() {
         <p>
           {new URLSearchParams(location.search).has("checkout")
             ? "Sign in to keep your bag, confirm delivery details and track your request. You’ll review the total before submitting."
-            : "Sign in to like videos, join campaigns and track your entries."}
+            : "Sign in to save videos, join campaigns and track your entries."}
         </p>
         <GoogleSignIn />
         <EmailSignIn />
@@ -113,8 +113,9 @@ function SocialProfile({ user }: { user: User }) {
   const [tab, select] = useState(
       location.hash === "#campaigns"
         ? "Campaigns"
-        : new URLSearchParams(location.search).has("liked")
-          ? "Liked"
+        : new URLSearchParams(location.search).has("liked") ||
+            new URLSearchParams(location.search).has("saved")
+          ? "Save"
           : "Videos",
     ),
     [color, paint] = useState(user.color);
@@ -188,7 +189,7 @@ function SocialProfile({ user }: { user: User }) {
               new Set([...joins.map((j) => j.campaign), ...(user.owned || [])])
                 .size,
             ],
-            ["Liked", user.likes.length],
+            ["Save", user.likes.length],
           ].map(([name, total]) => (
             <button
               key={name}
@@ -212,13 +213,16 @@ function SocialProfile({ user }: { user: User }) {
             <a href="/campaigns">Explore campaigns →</a>
           </article>
         ))}
-      {tab === "Liked" &&
+      {tab === "Save" &&
         (user.likes.length ? (
-          <ProfileClips key="likes" liked />
+          <>
+            <h2>Saved Videos</h2>
+            <ProfileClips key="likes" liked />
+          </>
         ) : (
           <article>
-            <h2>Liked videos</h2>
-            <p>Tap a heart on Trending to save a video here.</p>
+            <h2>Saved Videos</h2>
+            <p>Open a video, expand its details and tap the bookmark.</p>
             <a href="/">Explore Trending →</a>
           </article>
         ))}

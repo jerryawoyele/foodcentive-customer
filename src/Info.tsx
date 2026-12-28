@@ -136,7 +136,7 @@ export function Info({ route }: { route: string }) {
             </p>
             <h2>Your account</h2>
             <p>
-              We store account details, preferences, likes, order history and
+              We store account details, preferences, saved videos, order history and
               campaign activity. We use Google for Google sign-in and Resend for
               email codes. Cloudflare and Vercel serve the app and Neon hosts
               the database.
