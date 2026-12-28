@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, Form } from "./ui";
+import { api, Form, Icon } from "./ui";
 const titles: Record<string, string> = {
   "/about": "About FoodCentive",
   "/contact": "Contact",
@@ -67,6 +67,23 @@ function Contact() {
 export function Info({ route }: { route: string }) {
   return (
     <div className="column commerce info-page">
+      <button
+        type="button"
+        className="back-link info-back"
+        onClick={() => {
+          if (
+            history.state?.fromFoodCentive ||
+            (history.length > 1 &&
+              document.referrer.startsWith(location.origin + "/"))
+          ) {
+            history.back();
+          } else {
+            location.replace("/profile");
+          }
+        }}
+      >
+        <Icon name="Back" /> Back
+      </button>
       <article>
         <div className="eyebrow">FoodCentive · Lagos pilot</div>
         <h1>{titles[route] || "404 · Page not found"}</h1>
@@ -169,7 +186,6 @@ export function Info({ route }: { route: string }) {
             <a href="/contact">Contact FoodCentive →</a>
           </p>
         )}
-        <a href="/">Back to Trending</a>
       </article>
     </div>
   );

@@ -444,3 +444,19 @@ main.grid-page {
   margin: 6px 0 12px;
   line-height: 1.5;
 }
+
+.info-page .info-back {
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0 0 8px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+}
+.info-page .info-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

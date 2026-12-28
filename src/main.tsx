@@ -153,7 +153,7 @@ function App() {
       const story =
         document.querySelector<HTMLElement>(".reels")?.dataset.story;
       if (story) history.replaceState({ ...history.state, story }, "");
-      history.pushState(null, "", link.href);
+      history.pushState({ fromFoodCentive: true }, "", link.href);
       switchPage();
     }
     document.addEventListener("click", navigate);
