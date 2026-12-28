@@ -432,9 +432,6 @@ main.grid-page {
   line-height: 1.2;
   font-weight: 500;
 }
-.clip-card:hover .clip-frame {
-  box-shadow: 0 0 0 2px var(--ink);
-}
 @media (min-width: 761px) {
   .clip-grid:not(.compact) {
     grid-template-columns: repeat(4, minmax(0, 1fr));

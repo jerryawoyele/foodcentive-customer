@@ -303,9 +303,9 @@ dialog p {
   width: 18px;
   color: #62566a;
 }
-.shops a:hover {
-  border-color: #25172d59;
-  background: #fffef8;
+:is(.clip-card, a.campaign-tile, .shops a, .foods article > a, .meal-watch, .manage) {
+  -webkit-user-select: none;
+  user-select: none;
 }
 .foods article {
   padding: 10px 10px 18px;
@@ -474,9 +474,11 @@ dialog p {
       box-shadow 0.15s,
       transform 0.15s;
   }
-  .shops a:hover,
-  .manage:hover {
-    transform: translateY(-2px);
+  @media (hover: hover) and (pointer: fine) {
+    .shops a:hover,
+    .manage:hover {
+      transform: translateY(-2px);
+    }
   }
 
   .timeline:after {

@@ -381,9 +381,6 @@ main .choice button[aria-checked="true"] {
   max-width: 720px;
   align-items: center;
 }
-.campaign-tile:hover {
-  border-color: #9176cb;
-}
 .campaign-tile img,
 .tile-icon {
   width: 27%;
