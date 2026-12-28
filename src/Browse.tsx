@@ -608,27 +608,32 @@ export function VideoGrid({
   const grid = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const [automatic, setAutomatic] = useState(false);
-  const [visible, setVisible] = useState<number[]>([]);
   const [foreground, setForeground] = useState(!document.hidden);
   const enabled =
     selected === null &&
     foreground &&
     user !== undefined &&
     user?.autoplay !== false;
+  const [visible, setVisible] = useState<number[]>([]);
+  const played = useRef(new Set<number>());
+  const failed = useRef(new Set<number>());
+  const chosen = useRef<number | null>(null);
+  const holdTimer = useRef<number | undefined>(undefined);
+  const held = useRef(false);
+  function cancelHold() {
+    window.clearTimeout(holdTimer.current);
+  }
   useEffect(() => {
-    const media = matchMedia("(max-width:760px), (hover:none)");
     const reduce = matchMedia("(prefers-reduced-motion:reduce)");
     function update() {
       setForeground(!document.hidden);
-      setAutomatic(media.matches && !reduce.matches);
-      setPreview(null);
+      setAutomatic(!reduce.matches);
     }
     update();
-    media.addEventListener("change", update);
     reduce.addEventListener("change", update);
     document.addEventListener("visibilitychange", update);
     return () => {
-      media.removeEventListener("change", update);
+      cancelHold();
       reduce.removeEventListener("change", update);
       document.removeEventListener("visibilitychange", update);
     };
@@ -666,10 +671,21 @@ export function VideoGrid({
   }, [ready, count, settled]);
 
   useEffect(() => {
-    if (!enabled) setPreview(null);
-    if (!enabled || !automatic) return;
+    if (!enabled) {
+      cancelHold();
+      chosen.current = null;
+      setPreview(null);
+      setVisible([]);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
+        const leaving = entries.some(
+          (e) =>
+            !e.isIntersecting &&
+            Number((e.target as HTMLElement).dataset.index) === chosen.current,
+        );
+        if (leaving) chosen.current = null;
         setVisible((old) => {
           const next = new Set(old);
           for (const e of entries) {
@@ -677,33 +693,79 @@ export function VideoGrid({
             if (e.intersectionRatio >= 0.55) next.add(i);
             else next.delete(i);
           }
-          return [...next].sort((a, b) => a - b);
+          return [...next];
         });
       },
-      { threshold: [0.55], rootMargin: "-60px 0px -64px" },
+      { threshold: [0, 0.55], rootMargin: "-60px 0px -64px" },
     );
     grid.current
-      ?.querySelectorAll(".clip-frame")
+      ?.querySelectorAll(".clip-frame[data-index]")
       .forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [enabled, automatic, ready]);
-  useEffect(() => {
-    if (enabled && automatic)
-      setPreview((i) =>
-        i !== null && visible.includes(i) ? i : (visible[0] ?? null),
-      );
-  }, [visible, enabled, automatic]);
-  function advance() {
-    setPreview(
-      (i) => visible[(visible.indexOf(i ?? -1) + 1) % visible.length] ?? null,
+  }, [enabled, ready]);
+
+  function playable(i: number) {
+    const story = items[i];
+    return (
+      story &&
+      (!story.url || (embed(story.url) && !story.url.includes("instagram.com")))
     );
   }
-  useEffect(() => {
-    if (!enabled || !automatic || preview === null || visible.length < 2)
+  function prioritize(i: number) {
+    if (!enabled || !playable(i)) return;
+    chosen.current = i;
+    failed.current.delete(i);
+    played.current.add(i);
+    setPreview(i);
+  }
+  // Draw without replacement among visible cards. Never reorder the grid.
+  function advance() {
+    chosen.current = null;
+    const choices =
+      automatic && enabled
+        ? visible.filter(
+            (i) => playable(i) && !failed.current.has(i) && i !== preview,
+          )
+        : [];
+    if (!choices.length) {
+      setPreview(null);
       return;
-    const timeout = setTimeout(advance, 8000);
-    return () => clearTimeout(timeout);
-  }, [enabled, automatic, preview, visible]);
+    }
+    let pool = choices.filter((i) => !played.current.has(i));
+    if (!pool.length) {
+      played.current.clear();
+      pool = choices;
+    }
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    played.current.add(next);
+    setPreview(next);
+  }
+  useEffect(() => {
+    if (!enabled || chosen.current !== null) return;
+    if (!automatic) {
+      setPreview(null);
+      return;
+    }
+    if (preview === null || !visible.includes(preview)) advance();
+  }, [enabled, automatic, visible, preview, ready]);
+  const external = preview === null ? null : items[preview]?.url;
+  const nextPreview = useRef(advance);
+  useLayoutEffect(() => {
+    nextPreview.current = advance;
+  });
+  // Embedded players don't expose a native ended event to the parent page.
+  useEffect(() => {
+    if (!enabled || preview === null) return;
+    const node =
+      grid.current?.querySelector<HTMLVideoElement>("video.grid-preview");
+    const timer = window.setTimeout(
+      () => {
+        if (!node || node.paused || node.readyState < 2) nextPreview.current();
+      },
+      external ? 8000 : 12000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [enabled, preview, external]);
   const sentinel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -733,13 +795,29 @@ export function VideoGrid({
               <button
                 className="clip-card"
                 onPointerEnter={(e) => {
-                  if (!automatic && enabled && e.pointerType === "mouse")
-                    setPreview(i);
+                  if (e.pointerType === "mouse" || e.pointerType === "pen")
+                    prioritize(i);
                 }}
-                onPointerLeave={() => {
-                  if (!automatic) setPreview(null);
+                onPointerDown={(e) => {
+                  cancelHold();
+                  held.current = false;
+                  if (!e.isPrimary || !enabled || !playable(i)) return;
+                  holdTimer.current = window.setTimeout(() => {
+                    held.current = true;
+                    prioritize(i);
+                  }, 250);
                 }}
-                onClick={() => {
+                onPointerUp={cancelHold}
+                onPointerCancel={cancelHold}
+                onPointerLeave={cancelHold}
+                onContextMenu={(e) => {
+                  if (held.current) e.preventDefault();
+                }}
+                onClick={(e) => {
+                  if (e.detail && held.current) {
+                    held.current = false;
+                    return;
+                  }
                   open(i);
                 }}
               >
@@ -769,10 +847,17 @@ export function VideoGrid({
                         muted
                         playsInline
                         autoPlay
-                        loop={!automatic || visible.length < 2}
+                        loop={
+                          automatic &&
+                          !visible.some(
+                            (j) =>
+                              j !== i && playable(j) && !failed.current.has(j),
+                          )
+                        }
                         onEnded={advance}
                         onError={() => {
-                          if (automatic) advance();
+                          failed.current.add(i);
+                          advance();
                         }}
                         src={clips["../reel" + s.id + ".mp4"]}
                       />
