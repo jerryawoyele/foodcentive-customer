@@ -892,3 +892,29 @@ article > .sk.field,
 .skeleton .sk.cover {
   background: #e8e3ef;
 }
+
+.watch-dialog[data-pull] {
+  transform-origin: center 65%;
+  will-change: transform, opacity;
+}
+.watch-dialog[data-pull="close"]::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .watch-dialog:is([data-pull="close"], [data-pull="return"]) {
+    transition:
+      transform 200ms cubic-bezier(0.2, 0.85, 0.3, 1),
+      opacity 180ms ease,
+      border-radius 200ms ease;
+  }
+  .watch-dialog::backdrop {
+    transition:
+      background-color 180ms ease,
+      backdrop-filter 180ms ease;
+  }
+}
+/* Leave the edges available to the viewer around cross-origin players. */
+.watch-dialog .social-player iframe {
+  max-width: calc(100% - 44px);
+}

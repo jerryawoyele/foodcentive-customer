@@ -323,10 +323,78 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       consumed = true;
       jump(current.current + Math.sign(distance));
     }
+    const viewer = el.closest<HTMLDialogElement>("dialog.watch-dialog");
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let dismissTimer = 0;
+    let closing = false;
+    function pull(dx: number) {
+      if (!viewer || closing) return;
+      window.clearTimeout(dismissTimer);
+      const fraction = Math.min(1, Math.abs(dx) / viewer.clientWidth);
+      viewer.dataset.pull = "drag";
+      if (!reduced.matches) {
+        viewer.style.transform =
+          "translate3d(" +
+          dx * 0.55 +
+          "px," +
+          fraction * 14 +
+          "%,0) scale(" +
+          (1 - fraction * 0.45) +
+          ")";
+        viewer.style.borderRadius = 24 + fraction * 32 + "px";
+      }
+      viewer.style.opacity = String(1 - fraction * 0.4);
+    }
+    function resetPull() {
+      window.clearTimeout(dismissTimer);
+      closing = false;
+      if (!viewer) return;
+      delete viewer.dataset.pull;
+      viewer.style.removeProperty("transform");
+      viewer.style.removeProperty("opacity");
+      viewer.style.removeProperty("border-radius");
+    }
+    function releasePull(dx: number, elapsed: number) {
+      if (!viewer || closing) return;
+      const distance = Math.abs(dx);
+      closing =
+        distance >= Math.min(150, viewer.clientWidth * 0.24) ||
+        (distance >= 38 && distance / Math.max(1, elapsed) > 0.55);
+      viewer.dataset.pull = closing ? "close" : "return";
+      viewer.style.opacity = closing ? "0" : "1";
+      viewer.style.removeProperty("border-radius");
+      viewer.style.transform =
+        closing && !reduced.matches
+          ? "translate3d(" + Math.sign(dx) * 35 + "%,32%,0) scale(0.45)"
+          : "none";
+      window.clearTimeout(dismissTimer);
+      dismissTimer = window.setTimeout(
+        () => {
+          if (closing) viewer.close();
+          resetPull();
+        },
+        reduced.matches ? 0 : 210,
+      );
+    }
     let settleTimer = 0;
     let drag:
-      | { x: number; y: number; start: number; time: number; moving: boolean }
+      | {
+          x: number;
+          y: number;
+          start: number;
+          time: number;
+          moving: boolean;
+          sideways?: boolean;
+        }
       | undefined;
+    function canPull(target: EventTarget | null) {
+      return (
+        viewer &&
+        !closing &&
+        target instanceof Element &&
+        !target.closest(".reelbar, a, .dish-modal")
+      );
+    }
     function begin(e: TouchEvent) {
       if (e.touches.length !== 1 || nested(e.target)) {
         finish();
@@ -343,10 +411,25 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     }
     function move(e: TouchEvent) {
       if (!drag || e.touches.length !== 1 || !e.cancelable) return;
+      const dx = e.touches[0].clientX - drag.x;
       const dy = drag.y - e.touches[0].clientY;
+      if (
+        !drag.moving &&
+        !drag.sideways &&
+        Math.abs(dx) >= 8 &&
+        Math.abs(dx) > Math.abs(dy) * 1.25 &&
+        canPull(e.target)
+      )
+        drag.sideways = true;
+      if (drag.sideways) {
+        e.preventDefault();
+        pull(dx);
+        return;
+      }
       if (!drag.moving) {
         if (Math.abs(dy) < 6) return;
-        if (Math.abs(dy) < Math.abs(drag.x - e.touches[0].clientX)) {
+        if (Math.abs(dy) < Math.abs(dx)) {
+          if (Math.abs(dx) < 8) return;
           drag = undefined;
           return;
         }
@@ -362,6 +445,13 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     function finish(e?: TouchEvent) {
       const swipe = drag;
       drag = undefined;
+      if (swipe?.sideways) {
+        releasePull(
+          e?.type === "touchend" ? e.changedTouches[0].clientX - swipe.x : 0,
+          (e?.timeStamp || 0) - swipe.time,
+        );
+        return;
+      }
       if (!swipe?.moving) return;
       const dy =
         e?.type === "touchend" ? swipe.y - e.changedTouches[0].clientY : 0;
@@ -381,6 +471,52 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       if (!drag?.moving && !frame.current)
         el!.style.removeProperty("scroll-snap-type");
     }
+    let mouse:
+      | { id: number; x: number; y: number; time: number; moving: boolean }
+      | undefined;
+    function pointerStart(e: PointerEvent) {
+      if (e.pointerType === "touch" || e.button !== 0 || !canPull(e.target))
+        return;
+      mouse = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        time: e.timeStamp,
+        moving: false,
+      };
+    }
+    function pointerMove(e: PointerEvent) {
+      if (!mouse || e.pointerId !== mouse.id) return;
+      const dx = e.clientX - mouse.x;
+      if (!mouse.moving) {
+        if (Math.max(Math.abs(dx), Math.abs(e.clientY - mouse.y)) < 8) return;
+        if (Math.abs(dx) <= Math.abs(e.clientY - mouse.y) * 1.25) {
+          mouse = undefined;
+          return;
+        }
+        mouse.moving = true;
+        el!.setPointerCapture(e.pointerId);
+      }
+      pull(dx);
+    }
+    function pointerEnd(e: PointerEvent) {
+      if (!mouse || e.pointerId !== mouse.id) return;
+      if (mouse.moving)
+        releasePull(
+          e.type === "pointerup" ? e.clientX - mouse.x : 0,
+          e.timeStamp - mouse.time,
+        );
+      mouse = undefined;
+    }
+    function pointerLeave() {
+      if (!mouse?.moving) mouse = undefined;
+    }
+    el.addEventListener("pointerdown", pointerStart);
+    el.addEventListener("pointermove", pointerMove);
+    el.addEventListener("pointerup", pointerEnd);
+    el.addEventListener("pointercancel", pointerEnd);
+    el.addEventListener("lostpointercapture", pointerEnd);
+    el.addEventListener("pointerleave", pointerLeave);
     el.addEventListener("wheel", wheel, { passive: false });
     el.addEventListener("touchstart", begin, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
@@ -394,6 +530,13 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       resize.disconnect();
       cancelAnimationFrame(frame.current);
       window.clearTimeout(settleTimer);
+      resetPull();
+      el.removeEventListener("pointerdown", pointerStart);
+      el.removeEventListener("pointermove", pointerMove);
+      el.removeEventListener("pointerup", pointerEnd);
+      el.removeEventListener("pointercancel", pointerEnd);
+      el.removeEventListener("lostpointercapture", pointerEnd);
+      el.removeEventListener("pointerleave", pointerLeave);
       el.removeEventListener("wheel", wheel);
       el.removeEventListener("touchstart", begin);
       el.removeEventListener("touchmove", move);
