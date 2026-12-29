@@ -308,6 +308,17 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("checkout", { ...delivery, version: bag.version }, 400);
     assert.equal(Number((await shopping("history")).orders[0].total), 8500);
     assert.equal(request.total, 8500);
+    const inbox = async () => (await call("notifications")).items;
+    const notice = (await inbox())[0];
+    assert.equal(notice.destination, "/orders?order=" + request.id);
+    assert.equal(notice.unread, true);
+    const buyerSession = cookie;
+    cookie = manager;
+    await call("notifications", { read: notice.id }, "", 400);
+    cookie = buyerSession;
+    assert.equal((await inbox()).find((n) => n.id === notice.id).unread, true);
+    await call("notifications", { read: notice.id });
+    assert.equal((await inbox()).find((n) => n.id === notice.id).unread, false);
     const saved = (
       await db.query(
         "SELECT delivery_address,delivery_phone FROM food_orders WHERE id=$1",
@@ -692,6 +703,7 @@ server.listen(0, "127.0.0.1", async () => {
     const requestRole = (to) => call("preferences", { op: "requestRole", to });
     const acct = (await call("profile")).user.id;
     await requestRole("customer");
+    assert.equal((await inbox())[0].destination, "/settings");
     await call("preferences", { op: "requestRole", to: "customer" }, "", 400);
     await google(student);
     assert.equal((await call("profile")).user.business, true);

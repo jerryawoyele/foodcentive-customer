@@ -605,8 +605,15 @@ function Ticket({
   refId?: string;
   reload: () => void;
 }) {
+  const selected =
+    !refId &&
+    new URLSearchParams(location.search).get("order") === String(o.id);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selected) card.current?.scrollIntoView({ block: "center" });
+  }, [selected]);
   return (
-    <article>
+    <article ref={card} className={selected ? "notice-order" : undefined}>
       <div className="food-line">
         <strong>
           {o.id < 0 ? "Test #" + Math.abs(o.id) : "#" + o.id} · {o.restaurant}

@@ -590,8 +590,82 @@ main a.review-back:hover {
   }
 }
 
-main .fc-tools button.home-filter{width:auto;flex:none;margin:0;align-self:center}
-.fc-tools dialog form label,.fc-tools dialog form select,.fc-tools dialog form button{margin:0}
-header .feature-tools>button{margin:0;position:absolute;inset:0;display:flex;justify-content:center;align-items:center}
-header .feature-tools>button svg{width:21px;height:21px;margin:0}
-@media(max-width:760px){header:has(.feature-tools) .area-pill{margin-right:auto;margin-left:0;max-width:calc(100% - 240px)}header:has(.feature-tools) .brand{font-size:clamp(15px,4.55vw,24px)}main .fc-tools button.home-filter{padding:0 13px}}
+main .fc-tools button.home-filter {
+  width: auto;
+  flex: none;
+  margin: 0;
+  align-self: center;
+}
+.fc-tools dialog form label,
+.fc-tools dialog form select,
+.fc-tools dialog form button {
+  margin: 0;
+}
+header .feature-tools > button {
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+header .feature-tools > button svg {
+  width: 21px;
+  height: 21px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  header:has(.feature-tools) .area-pill {
+    margin-right: auto;
+    margin-left: 0;
+    max-width: calc(100% - 240px);
+  }
+  header:has(.feature-tools) .brand {
+    font-size: clamp(15px, 4.55vw, 24px);
+  }
+  main .fc-tools button.home-filter {
+    padding: 0 13px;
+  }
+}
+
+.notice-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 11px;
+  height: 11px;
+  background: #e32640;
+  border: 2px solid white;
+  border-radius: 50%;
+  pointer-events: none;
+}
+#feature-list {
+  width: min(310px, 79vw);
+  max-height: min(65dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#feature-list a.notice {
+  display: grid;
+  gap: 5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+#feature-list .notice.unread {
+  background: #f3eef9;
+}
+#feature-list .notice small {
+  color: #a31834;
+  font-size: 12px;
+}
+#feature-list time {
+  font-size: 12px;
+  font-weight: 400;
+  color: #675b6f;
+}
+main article.notice-order {
+  border-color: #8865ad;
+  background: #f6f0ff;
+  scroll-margin-top: 90px;
+}

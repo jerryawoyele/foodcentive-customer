@@ -3,6 +3,7 @@ const actions = new Set([
   "meal-photo",
   "browse",
   "shop",
+  "notifications",
   "contact",
   "profile",
   "area",

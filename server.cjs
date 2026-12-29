@@ -75,6 +75,14 @@ async function customerApi(route, data, req, res) {
   }
   if(route==="shop" && data.op==="sourceMenu" && isAdmin(me))
     return await one("SELECT menu_file FROM applications WHERE reference=$1 AND menu_file IS NOT NULL",data.ref)||invalid("No menu attached.");
+  if (route === "notifications") {
+    if (!me) {res.statusCode=401;return invalid("Sign in to view notifications.")}
+    if (data.read !== undefined) {
+      if (!Number.isSafeInteger(data.read) || data.read<1) return invalid("Invalid notification.");
+      return await one("UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE customer=$1 AND id=$2 RETURNING id",me.id,data.read) || invalid("Notification not found.");
+    }
+    return {items:await many("SELECT id,message,destination,created,read_at IS NULL AS unread FROM notifications WHERE customer=$1 ORDER BY (read_at IS NULL) DESC,id DESC LIMIT 30",me.id)};
+  }
   if (route === "shop") return require("./shop.cjs")(data, me, business(me));
   function cookie(value, age) {
     res.setHeader(

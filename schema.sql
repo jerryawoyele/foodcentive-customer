@@ -128,3 +128,33 @@ ALTER TABLE customers ALTER COLUMN account_type SET NOT NULL;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS role_request TEXT CHECK(role_request IN ('customer','restaurant'));
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS request_state TEXT CHECK(request_state IN ('pending','approved','rejected'));
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS request_number INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS notifications (
+ id SERIAL PRIMARY KEY, customer INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+ message TEXT NOT NULL, destination TEXT NOT NULL, created TIMESTAMPTZ NOT NULL DEFAULT now(), read_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS notification_inbox ON notifications(customer,id DESC);
+CREATE INDEX IF NOT EXISTS notification_unread ON notifications(customer,id DESC) WHERE read_at IS NULL;
+
+CREATE OR REPLACE FUNCTION notify_customer() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF TG_TABLE_NAME='food_orders' THEN
+   IF TG_OP='INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
+     INSERT INTO notifications(customer,message,destination) VALUES(NEW.customer,NEW.restaurant||' · Order #'||NEW.id||' · '||NEW.status,'/orders?order='||NEW.id);
+   END IF;
+ ELSIF TG_TABLE_NAME='customers' THEN
+   IF NEW.request_state IS DISTINCT FROM OLD.request_state AND NEW.request_state IS NOT NULL THEN
+     INSERT INTO notifications(customer,message,destination) VALUES(NEW.id,'Account change · '||NEW.request_state,'/settings');
+   END IF;
+ ELSIF TG_TABLE_NAME='entries' THEN
+   IF NEW.customer IS NOT NULL AND NEW.status IS DISTINCT FROM OLD.status THEN
+     INSERT INTO notifications(customer,message,destination)
+     SELECT NEW.customer,c.title||' · Review '||lower(NEW.status),'/campaigns/'||c.id
+     FROM receipts r JOIN campaigns c ON c.id=r.campaign WHERE r.code=NEW.code;
+   END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER order_notice AFTER INSERT OR UPDATE OF status ON food_orders FOR EACH ROW EXECUTE FUNCTION notify_customer();
+CREATE OR REPLACE TRIGGER role_notice AFTER UPDATE OF request_state ON customers FOR EACH ROW EXECUTE FUNCTION notify_customer();
+CREATE OR REPLACE TRIGGER review_notice AFTER UPDATE OF status ON entries FOR EACH ROW EXECUTE FUNCTION notify_customer();

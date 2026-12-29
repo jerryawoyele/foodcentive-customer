@@ -89,29 +89,48 @@ const campaignPath = /^\/campaigns\/(\d+)\/?$/;
 const internalPage = (path: string) =>
   customerPages.has(path) || campaignPath.test(path);
 const pageKey = () => location.pathname + location.search + location.hash;
+type Notice = {
+  id: number;
+  message: string;
+  destination: string;
+  created: string;
+  unread: boolean;
+};
 function Notifications({ user }: { user?: User | null }) {
-  const [updates, set] = useState<
-    { id: number; restaurant: string; status: string }[] | null
-  >();
-
-  const [open, setOpen] = useState(false);
+  const [updates, set] = useState<Notice[]>(),
+    [open, setOpen] = useState(false),
+    [failed, fail] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  useEffect(() => setOpen(false), [location.href]);
+  const unread = updates?.some((n) => n.unread);
   useEffect(() => {
-    if (!open || !user) return;
-    let live = true;
-    set(undefined);
-    api<{ orders: { id: number; restaurant: string; status: string }[] }>(
-      "shop",
-      { op: "history" },
-    )
-      .then((r) => {
-        if (live) set(r.orders.slice(0, 3));
-      })
-      .catch(() => {
-        if (live) set(null);
-      });
+    if (!user) return;
+    let live = true,
+      busy = false;
+    async function check() {
+      if (document.hidden || busy) return;
+      busy = true;
+      try {
+        const { items } = await api<{ items: Notice[] }>("notifications");
+        if (live) {
+          set(items);
+          fail(false);
+        }
+      } catch {
+        if (live) fail(true);
+      } finally {
+        busy = false;
+      }
+    }
+    check();
+    const timer = setInterval(check, 6000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
     return () => {
       live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
     };
   }, [open, user?.id]);
   useEffect(() => {
@@ -138,37 +157,57 @@ function Notifications({ user }: { user?: User | null }) {
   return (
     <div className="feature-tools" ref={box}>
       <button
-        aria-label="Notifications"
+        aria-label={unread ? "Notifications, unread updates" : "Notifications"}
         title="Notifications"
         aria-expanded={open}
         aria-controls={open ? "feature-list" : undefined}
         onClick={() => setOpen(!open)}
       >
         <Icon name="Notifications" />
+        {unread && <span className="notice-dot" aria-hidden="true" />}
       </button>
       {open && (
         <div id="feature-list">
           <strong>Notifications</strong>
           {!user ? (
-            <a href="/profile">Sign in for order updates</a>
+            <a href="/profile">Sign in to see updates</a>
           ) : (
             <>
-              {user.requestState && (
-                <a href="/settings">Account change · {user.requestState}</a>
+              {failed && (
+                <p role="status">Can’t refresh notifications. Retrying…</p>
               )}
-              {updates === undefined ? (
-                <p>Checking orders…</p>
-              ) : updates === null ? (
-                <a href="/orders">Check your orders</a>
-              ) : updates.length ? (
-                updates.map((o) => (
-                  <a key={o.id} href="/orders">
-                    {o.restaurant} · #{o.id} · {o.status}
-                  </a>
-                ))
-              ) : (
-                <p>No order updates yet.</p>
-              )}
+              {!updates && !failed && <p>Checking for updates…</p>}
+              {updates?.length === 0 && <p>No notifications yet.</p>}
+              {updates?.map((n) => (
+                <a
+                  href={n.destination}
+                  key={n.id}
+                  className={n.unread ? "notice unread" : "notice"}
+                  onClick={async (e) => {
+                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+                      return;
+                    e.preventDefault();
+                    if (n.unread)
+                      try {
+                        await api("notifications", { read: n.id });
+                      } catch {
+                        /* An unsuccessful acknowledgement stays unread. */
+                      }
+                    location.assign(n.destination);
+                  }}
+                >
+                  <span>
+                    {n.unread && <small>Unread · </small>}
+                    {n.message}
+                  </span>
+                  <time dateTime={n.created}>
+                    {new Date(n.created).toLocaleString("en-NG", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </time>
+                </a>
+              ))}
             </>
           )}
         </div>
@@ -355,7 +394,7 @@ function App() {
         <Area />
         {!restaurant && (
           <>
-            <Notifications user={user} key={page} />
+            <Notifications user={user} key={user?.id ?? "guest"} />
             <BagButton />
           </>
         )}
