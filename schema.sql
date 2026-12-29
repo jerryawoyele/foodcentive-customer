@@ -136,9 +136,16 @@ CREATE TABLE IF NOT EXISTS notifications (
 CREATE INDEX IF NOT EXISTS notification_inbox ON notifications(customer,id DESC);
 CREATE INDEX IF NOT EXISTS notification_unread ON notifications(customer,id DESC) WHERE read_at IS NULL;
 
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS store_ref TEXT REFERENCES owners(ref);
 CREATE OR REPLACE FUNCTION notify_customer() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_TABLE_NAME='food_orders' THEN
+   IF TG_OP='INSERT' THEN
+     INSERT INTO notifications(customer,store_ref,message,destination)
+     SELECT manager,ref,'New order #'||NEW.id||' · '||NEW.restaurant,
+            '/restaurant-orders?store='||ref||'&order='||NEW.id
+     FROM owners WHERE ref=NEW.ref AND manager IS NOT NULL;
+   END IF;
    IF TG_OP='INSERT' OR NEW.status IS DISTINCT FROM OLD.status THEN
      INSERT INTO notifications(customer,message,destination) VALUES(NEW.customer,NEW.restaurant||' · Order #'||NEW.id||' · '||NEW.status,'/orders?order='||NEW.id);
    END IF;

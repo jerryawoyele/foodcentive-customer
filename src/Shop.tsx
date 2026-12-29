@@ -606,7 +606,7 @@ function Ticket({
   reload: () => void;
 }) {
   const selected =
-    !refId &&
+    (!refId || new URLSearchParams(location.search).get("store") === refId) &&
     new URLSearchParams(location.search).get("order") === String(o.id);
   const card = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -1035,9 +1035,11 @@ export function Kitchen({ orders }: { orders: boolean }) {
       if (!document.hidden) reload();
     };
     const timer = setInterval(watch, 30000);
+    window.addEventListener("restaurant-orders-changed", watch);
     window.addEventListener("focus", watch);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("restaurant-orders-changed", watch);
       window.removeEventListener("focus", watch);
     };
   }, [orders, ref]);

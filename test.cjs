@@ -312,9 +312,29 @@ server.listen(0, "127.0.0.1", async () => {
     const notice = (await inbox())[0];
     assert.equal(notice.destination, "/orders?order=" + request.id);
     assert.equal(notice.unread, true);
+    const restaurantInbox = async () =>
+      (await call("notifications", { restaurant: true })).items;
+    await call("notifications", { restaurant: true }, "", 403);
     const buyerSession = cookie;
     cookie = manager;
     await call("notifications", { read: notice.id }, "", 400);
+    const incoming = (await restaurantInbox())[0];
+    assert.equal(
+      incoming.destination,
+      "/restaurant-orders?store=" + reference + "&order=" + request.id,
+    );
+    assert.equal(incoming.unread, true);
+    assert.ok(
+      (await shopping("manage", { ref: reference })).orders.some(
+        (o) => o.id === request.id,
+      ),
+    );
+    await call("notifications", { read: incoming.id }, "", 400);
+    await call("notifications", { read: incoming.id, restaurant: true });
+    assert.equal(
+      (await restaurantInbox()).find((n) => n.id === incoming.id).unread,
+      false,
+    );
     cookie = buyerSession;
     assert.equal((await inbox()).find((n) => n.id === notice.id).unread, true);
     await call("notifications", { read: notice.id });

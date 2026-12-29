@@ -77,11 +77,16 @@ async function customerApi(route, data, req, res) {
     return await one("SELECT menu_file FROM applications WHERE reference=$1 AND menu_file IS NOT NULL",data.ref)||invalid("No menu attached.");
   if (route === "notifications") {
     if (!me) {res.statusCode=401;return invalid("Sign in to view notifications.")}
+    const restaurantInbox = data.restaurant === true;
+    if (restaurantInbox && !business(me)) {res.statusCode=403;return invalid("Restaurant account required.")}
+    const scope = restaurantInbox
+      ? "store_ref IN (SELECT ref FROM owners WHERE manager=$1 AND approved=1)"
+      : "store_ref IS NULL";
     if (data.read !== undefined) {
       if (!Number.isSafeInteger(data.read) || data.read<1) return invalid("Invalid notification.");
-      return await one("UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE customer=$1 AND id=$2 RETURNING id",me.id,data.read) || invalid("Notification not found.");
+      return await one("UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE customer=$1 AND id=$2 AND "+scope+" RETURNING id",me.id,data.read) || invalid("Notification not found.");
     }
-    return {items:await many("SELECT id,message,destination,created,read_at IS NULL AS unread FROM notifications WHERE customer=$1 ORDER BY (read_at IS NULL) DESC,id DESC LIMIT 30",me.id)};
+    return {items:await many("SELECT id,message,destination,created,read_at IS NULL AS unread FROM notifications WHERE customer=$1 AND "+scope+" ORDER BY (read_at IS NULL) DESC,id DESC LIMIT 30",me.id)};
   }
   if (route === "shop") return require("./shop.cjs")(data, me, business(me));
   function cookie(value, age) {

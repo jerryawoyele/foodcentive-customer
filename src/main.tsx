@@ -96,7 +96,14 @@ type Notice = {
   created: string;
   unread: boolean;
 };
-function Notifications({ user }: { user?: User | null }) {
+function Notifications({
+  user,
+  restaurant,
+}: {
+  user?: User | null;
+  restaurant: boolean;
+}) {
+  const latest = useRef(0);
   const [updates, set] = useState<Notice[]>(),
     [open, setOpen] = useState(false),
     [failed, fail] = useState(false);
@@ -111,8 +118,14 @@ function Notifications({ user }: { user?: User | null }) {
       if (document.hidden || busy) return;
       busy = true;
       try {
-        const { items } = await api<{ items: Notice[] }>("notifications");
+        const { items } = await api<{ items: Notice[] }>("notifications", {
+          restaurant,
+        });
         if (live) {
+          const newest = Math.max(0, ...items.map((item) => item.id));
+          if (restaurant && newest > latest.current)
+            window.dispatchEvent(new Event("restaurant-orders-changed"));
+          latest.current = Math.max(latest.current, newest);
           set(items);
           fail(false);
         }
@@ -132,7 +145,7 @@ function Notifications({ user }: { user?: User | null }) {
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("focus", check);
     };
-  }, [open, user?.id]);
+  }, [open, user?.id, restaurant]);
   useEffect(() => {
     if (!open) return;
     function outside(e: Event) {
@@ -189,7 +202,7 @@ function Notifications({ user }: { user?: User | null }) {
                     e.preventDefault();
                     if (n.unread)
                       try {
-                        await api("notifications", { read: n.id });
+                        await api("notifications", { read: n.id, restaurant });
                       } catch {
                         /* An unsuccessful acknowledgement stays unread. */
                       }
@@ -392,12 +405,14 @@ function App() {
           FoodCentive
         </a>
         <Area />
-        {!restaurant && (
-          <>
-            <Notifications user={user} key={user?.id ?? "guest"} />
-            <BagButton />
-          </>
+        {(!restaurant || user?.business) && (
+          <Notifications
+            restaurant={restaurant}
+            user={user}
+            key={user?.id ?? "guest"}
+          />
         )}
+        {!restaurant && <BagButton />}
         <nav aria-label={restaurant ? "Restaurant" : "Customer"}>
           {links.map(([url, label]) => (
             <a
