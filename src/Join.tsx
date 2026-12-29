@@ -66,7 +66,11 @@ export default function Join({ id }: { id?: string }) {
   const scoped = ref ? (list || []).filter((c) => c.ref === ref) : list || [];
   if (id) {
     const c = scoped.find((item) => String(item.id) === id);
-    const back = fromProfile ? "/profile#campaigns" : "/campaigns" + suffix;
+    const back = fromProfile
+      ? "/profile#campaigns"
+      : ref && query.get("tab") === "campaigns"
+        ? "/discover" + suffix
+        : "/campaigns" + suffix;
     const previous = user?.joins.find((j) => String(j.campaign) === id);
     if (!c && previous && fromProfile)
       return (
@@ -110,7 +114,7 @@ export default function Join({ id }: { id?: string }) {
     )
     .sort((a, b) => a.end.localeCompare(b.end));
   return (
-    <div className="campaign-board">
+    <div className={ref ? "campaign-board scoped-campaigns" : "campaign-board"}>
       {ref && (
         <a className="back-link" href={"/discover" + location.search}>
           <Icon name="Back" />
@@ -194,7 +198,7 @@ export default function Join({ id }: { id?: string }) {
   );
 }
 
-function CampaignCards({
+export function CampaignCards({
   visible,
   suffix,
 }: {

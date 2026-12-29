@@ -302,22 +302,3 @@ function SocialProfile({ user }: { user: User }) {
     </div>
   );
 }
-
-export function TypePicker({ restaurant = false }: { restaurant?: boolean }) {
-  return (
-    <div className="type-picker">
-      <div role="group" aria-label="Account type">
-        <a href="/profile" aria-current={!restaurant ? "page" : undefined}>
-          <Icon name="Profile" /> Customer
-        </a>
-        <a href="/restaurant" aria-current={restaurant ? "page" : undefined}>
-          <Icon name="Register" /> Restaurant
-        </a>
-      </div>
-      <small>
-        Choose your account type when joining. Existing accounts keep their
-        current type.
-      </small>
-    </div>
-  );
-}

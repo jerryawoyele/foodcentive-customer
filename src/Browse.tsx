@@ -1,6 +1,8 @@
 import sampleMeals from "../sample-meals.json";
 import { VideoOrder, Menu, Food, menuSelection } from "./Shop";
 import Choice from "./Choice";
+import { CampaignCards } from "./Join";
+import type { Listing } from "./ui";
 import { TabSkeleton, PageSkeleton } from "./ui";
 import {
   useLayoutEffect,
@@ -1367,13 +1369,114 @@ export default function Browse({ discover }: { discover: boolean }) {
           )}
         </>
       )}
-      {store && <Menu store={store.ref} sort={sort} />}
       {store && (
+        <RestaurantTabs
+          key={store.ref}
+          store={store.ref}
+          reviews={meals}
+          sort={sort}
+          setSort={setSort}
+        />
+      )}
+    </div>
+  );
+}
+
+function RestaurantTabs({
+  store,
+  reviews,
+  sort,
+  setSort,
+}: {
+  store: string;
+  reviews: Story[];
+  sort: string;
+  setSort: (v: string) => void;
+}) {
+  const { meals, loading } = useContext(Food);
+  const { user } = useContext(Customer);
+  const [tab, select] = useState(() =>
+    new URLSearchParams(location.search).get("tab") === "campaigns"
+      ? "Campaigns"
+      : history.state?.venueTab || "Menu",
+  );
+  const [campaigns, set] = useState<Listing[]>(),
+    [failed, fail] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api<{ campaigns: Listing[] }>(
+      "discover",
+      user?.admin ? { fresh: true } : {},
+    )
+      .then((r) => {
+        if (live)
+          set(
+            r.campaigns
+              .filter((c) => c.ref === store)
+              .sort((a, b) => a.end.localeCompare(b.end)),
+          );
+      })
+      .catch(() => {
+        if (live) fail(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [store, user?.admin]);
+  const suffix = new URLSearchParams(location.search);
+  suffix.set("tab", "campaigns");
+  const totals = [
+    loading && !store.startsWith("sample-")
+      ? undefined
+      : meals?.filter((m) => m.ref === store).length,
+    campaigns?.length,
+    reviews.length,
+  ];
+  return (
+    <section className="venue-tabs">
+      <div className="counts" role="group" aria-label="Restaurant sections">
+        {["Menu", "Campaigns", "Reviews"].map((name, i) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => {
+              select(name);
+              const url = new URL(location.href);
+              url.searchParams.delete("tab");
+              history.replaceState(
+                { ...history.state, venueTab: name },
+                "",
+                url,
+              );
+            }}
+          >
+            <b>{totals[i] ?? "…"}</b>
+            {name}
+          </button>
+        ))}
+      </div>
+      {tab === "Campaigns" ? (
+        <div className="campaign-board">
+          {campaigns ? (
+            campaigns.length ? (
+              <CampaignCards visible={campaigns} suffix={"?" + suffix} />
+            ) : (
+              <article>This restaurant has no active campaigns.</article>
+            )
+          ) : failed ? (
+            <p role="alert">
+              Campaigns unavailable. <a href={location.href}>Retry</a>
+            </p>
+          ) : (
+            <TabSkeleton campaign />
+          )}
+        </div>
+      ) : (
         <>
           <div className="sort">
-            <h2>Video reviews</h2>
+            <h2>{tab}</h2>
             <Choice
-              label="Sort meals"
+              label={"Sort " + tab.toLowerCase()}
               value={sort}
               choose={setSort}
               options={[
@@ -1383,14 +1486,18 @@ export default function Browse({ discover }: { discover: boolean }) {
               ]}
             />
           </div>
-          <VideoGrid items={meals} />
-          {!meals.length && <p>No videos available yet.</p>}
+          {tab === "Menu" ? (
+            <Menu store={store} heading={<></>} sort={sort} />
+          ) : reviews.length ? (
+            <VideoGrid items={reviews} />
+          ) : (
+            <article>No reviews yet.</article>
+          )}
         </>
       )}
-    </div>
+    </section>
   );
 }
-
 function RestaurantInfo({ store }: { store: string }) {
   type Public = {
     logo?: string;

@@ -218,7 +218,7 @@ header .feature-tools {
     height: 36px;
   }
   header:has(.feature-tools) .area-pill {
-    padding-inline: 8px;
+    padding-inline: 12px;
     gap: 4px;
   }
   header:has(.feature-tools) .area-pill span {
@@ -264,7 +264,7 @@ header .feature-tools {
     gap: 5px;
   }
   .fc-switch button {
-    padding: 0 12px;
+    padding: 0 17px;
     font-size: 13px;
   }
   .fc-browse .choice > button {
@@ -285,10 +285,10 @@ header .feature-tools {
   }
   header:has(.feature-tools) .area-pill {
     font-size: 11px;
-    padding-inline: 5px;
+    padding-inline: 8px;
   }
   .fc-switch button {
-    padding: 0 9px;
+    padding: 0 12px;
     font-size: 12px;
   }
   .fc-tools a svg {
@@ -373,41 +373,6 @@ header .feature-tools {
   }
 }
 
-.type-picker {
-  display: grid;
-  gap: 10px;
-  margin-block: 14px;
-  text-align: left;
-}
-.type-picker > div {
-  display: flex;
-  gap: 6px;
-  padding: 5px;
-  background: #f3eef7;
-  border-radius: 19px;
-}
-.type-picker a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  flex: 1;
-  min-height: 46px;
-  border-radius: 15px;
-  text-decoration: none;
-  font-size: clamp(12px, 3vw, 15px);
-}
-.type-picker a[aria-current] {
-  background: var(--ink);
-  color: white;
-}
-.type-picker a[aria-current] svg {
-  color: var(--lime);
-}
-.type-picker small {
-  font-size: 13px;
-  color: #685970;
-}
 .account-request {
   margin-bottom: 26px;
 }
@@ -549,6 +514,7 @@ button.area-mode {
   text-decoration: underline;
   padding: 6px 0;
 }
+main button.review-back,
 main a.review-back,
 main .home-filter {
   display: inline-flex;
@@ -565,7 +531,10 @@ main .home-filter {
   color: var(--ink);
   border: none;
 }
+main button.review-back,
 main a.review-back {
+  width: fit-content;
+  align-self: flex-start;
   background: white;
   border: 1px solid var(--line);
   margin: 0 0 18px;
@@ -718,4 +687,31 @@ main article.notice-order {
 }
 .watch-dialog .review-stage .reel {
   touch-action: pinch-zoom;
+}
+
+.scoped-campaigns > .campaign-hero {
+  margin-bottom: 22px;
+}
+.venue-tabs .counts {
+  margin: 20px 0;
+  padding: 6px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  gap: 4px;
+}
+.venue-tabs .counts button {
+  min-width: 0;
+}
+.venue-tabs .campaign-board {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 400px) {
+  .fc-browse {
+    flex-wrap: wrap;
+  }
+  .fc-browse .choice > button {
+    padding-inline: 8px;
+  }
 }

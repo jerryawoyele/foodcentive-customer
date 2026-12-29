@@ -1,7 +1,7 @@
 import EmailSignIn from "./EmailSignIn";
 import GoogleSignIn from "./GoogleSignIn";
 import { useContext, useState, useEffect } from "react";
-import { TypePicker, Customer, type User } from "./Customer";
+import { Customer, type User } from "./Customer";
 import { api, Form, PageSkeleton, Icon } from "./ui";
 import { shop, type Management } from "./Shop";
 import {
@@ -774,7 +774,6 @@ export default function Register() {
             </>
           ) : (
             <>
-              <TypePicker restaurant />
               <GoogleSignIn restaurant />
               <EmailSignIn business />
             </>

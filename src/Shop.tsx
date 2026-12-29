@@ -174,11 +174,16 @@ export const shop = <T,>(op: string, data = {}) =>
 const money = (n: number) => "₦" + n.toLocaleString("en-NG");
 const menuPath = (ref: string) =>
   "/discover?restaurant=" + encodeURIComponent(ref);
-export const Food = createContext<{ meals?: Meal[]; error: string }>({
+export const Food = createContext<{
+  meals?: Meal[];
+  error: string;
+  loading?: boolean;
+}>({
   error: "",
 });
 export function FoodProvider({ children }: { children: ReactNode }) {
   const [meals, set] = useState<Meal[]>(sampleMeals),
+    [loading, finish] = useState(true),
     [error, fail] = useState("");
   useEffect(() => {
     let live = true;
@@ -188,12 +193,17 @@ export function FoodProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (live) fail("Menu unavailable. Reload to try again.");
+      })
+      .finally(() => {
+        if (live) finish(false);
       });
     return () => {
       live = false;
     };
   }, []);
-  return <Food.Provider value={{ meals, error }}>{children}</Food.Provider>;
+  return (
+    <Food.Provider value={{ meals, error, loading }}>{children}</Food.Provider>
+  );
 }
 function Pending() {
   return (
@@ -502,7 +512,7 @@ export function Menu({
   category?: string;
   sort?: string;
 }) {
-  const { meals, error } = useContext(Food);
+  const { meals, error, loading } = useContext(Food);
   const [filter, choose] = useState("");
 
   const visible = menuSelection(
@@ -514,7 +524,7 @@ export function Menu({
     <section className="shop-menu">
       {heading ?? <h2>Menu</h2>}
       {error && <p role="alert">{error}</p>}
-      {!visible ? (
+      {!visible || (store && !store.startsWith("sample-") && loading) ? (
         <Pending />
       ) : (
         <>
@@ -902,7 +912,23 @@ export function Orders() {
   }
   return (
     <div className="column commerce">
-      {!historyOnly && <h2>Your bag</h2>}
+      {!historyOnly && (
+        <button
+          type="button"
+          className="review-back"
+          onClick={() => {
+            if (
+              history.state?.fromFoodCentive ||
+              (history.length > 1 &&
+                document.referrer.startsWith(location.origin + "/"))
+            )
+              history.back();
+            else location.replace("/");
+          }}
+        >
+          <Icon name="Back" /> Back
+        </button>
+      )}
       {error && (
         <p role="alert">
           {error} <a href={location.pathname}>Reload</a>
