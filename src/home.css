@@ -4,14 +4,7 @@ header .feature-tools {
   width: 42px;
   height: 42px;
   flex: none;
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  box-shadow: var(--soft-shadow);
-}
-header .feature-tools:has(button[aria-expanded="true"]),
-header .feature-tools:hover {
-  background: var(--lav);
+  background: transparent;
 }
 .fc-home {
   width: min(100%, 1260px);
@@ -432,9 +425,6 @@ main button.complete-onboarding {
   text-decoration: none;
 }
 
-header .feature-tools {
-  position: relative;
-}
 .feature-tools > button {
   display: grid;
   place-items: center;
@@ -449,7 +439,7 @@ header .feature-tools {
 }
 #feature-list {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 4px);
   right: 0;
   width: min(230px, 70vw);
   padding: 8px;
@@ -479,7 +469,8 @@ header .feature-tools {
 }
 #feature-list a:hover,
 #feature-list a:focus-visible {
-  background: var(--lav);
+  background: transparent;
+  text-decoration: underline;
 }
 #feature-list svg {
   width: 20px;
@@ -512,8 +503,8 @@ main button.complete-onboarding {
   margin: 8px 12px 14px;
   line-height: 1.4;
 }
-header:has(.feature-tools) .area-pill {
-  margin-inline: auto;
+header .area-pill {
+  margin-inline: auto 0;
   min-width: 0;
   justify-content: center;
 }
@@ -526,9 +517,28 @@ header:has(.feature-tools) .area-pill span {
 header:has(.feature-tools) .bag-link {
   margin-left: 0;
 }
-header:has(.feature-tools) nav {
-  margin-left: 0;
+@media (min-width: 761px) {
+  header nav {
+    order: -1;
+    margin-left: auto;
+  }
+  header .brand {
+    order: -2;
+  }
+  header:has(.area-pill) .area-pill {
+    margin-inline: auto 0;
+  }
 }
+header
+  .feature-tools
+  > button:is(:hover, :focus, :active, [aria-expanded="true"]) {
+  background: transparent;
+  box-shadow: none;
+}
+header .area-pill:hover {
+  background: white;
+}
+
 button.area-mode {
   display: block;
   background: transparent;
@@ -603,8 +613,7 @@ main .fc-tools button.home-filter {
 }
 header .feature-tools > button {
   margin: 0;
-  position: absolute;
-  inset: 0;
+  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -616,8 +625,7 @@ header .feature-tools > button svg {
 }
 @media (max-width: 760px) {
   header:has(.feature-tools) .area-pill {
-    margin-right: auto;
-    margin-left: 0;
+    margin-inline: auto 0;
     max-width: calc(100% - 240px);
   }
   header:has(.feature-tools) .brand {
@@ -653,7 +661,7 @@ header .feature-tools > button svg {
   margin-top: 3px;
 }
 #feature-list .notice.unread {
-  background: #f3eef9;
+  font-weight: 750;
 }
 #feature-list .notice small {
   color: #a31834;
