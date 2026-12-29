@@ -44,7 +44,7 @@ server.listen(0, "127.0.0.1", async () => {
       assert.ok(rewrites.includes(path + " / 200"), path);
     }
     process.env.FOODCENTIVE_ADMIN_EMAIL = "admin@gmail.com";
-    const google = async (email, expected = 200) => {
+    const google = async (email, expected = 200, accountType = "customer") => {
       const { nonce, clientId } = await call("google-config");
       require("google-auth-library").OAuth2Client.prototype.verifyIdToken =
         async (options) => {
@@ -60,7 +60,7 @@ server.listen(0, "127.0.0.1", async () => {
           };
         };
       await call("google", { credential: "wrong-nonce" }, "", 400);
-      await call("google", { credential: nonce }, "", expected);
+      await call("google", { credential: nonce, accountType }, "", expected);
     };
     await call("contact", { inbox: true }, "", 403);
     const ticket = await call("contact", {
@@ -103,7 +103,7 @@ server.listen(0, "127.0.0.1", async () => {
       "",
       400,
     );
-    await google(data.email);
+    await google(data.email, 200, "restaurant");
     const manager = cookie;
     assert.equal((await call("profile")).user.business, true);
     for (const field in data)
@@ -480,7 +480,7 @@ server.listen(0, "127.0.0.1", async () => {
     assert.equal((await call("discover")).campaigns.length, 0);
     const nativeFetch = global.fetch;
     delete process.env.RESEND_API_KEY;
-    const email = "new@emberkitchen.test";
+    const email = "new@student.emberkitchen.test";
     await call(
       "email-start",
       { restaurant: true, email: "someone@gmail.com" },
@@ -507,7 +507,7 @@ server.listen(0, "127.0.0.1", async () => {
       "",
       400,
     );
-    await call("email-confirm", { code: otp });
+    await call("email-confirm", { code: otp, accountType: "restaurant" });
     assert.equal((await call("profile")).user.promptArea, true);
     assert.equal((await call("profile")).user.email, email);
     assert.equal((await call("stores")).stores.length, 0);
@@ -685,6 +685,41 @@ server.listen(0, "127.0.0.1", async () => {
       (await call("contact", { op: "complaints" })).tickets.length,
       0,
     );
+
+    const student = "owner@student.example.edu";
+    await google(student, 200, "restaurant");
+    assert.equal((await call("profile")).user.business, true);
+    const requestRole = (to) => call("preferences", { op: "requestRole", to });
+    const acct = (await call("profile")).user.id;
+    await requestRole("customer");
+    await call("preferences", { op: "requestRole", to: "customer" }, "", 400);
+    await google(student);
+    assert.equal((await call("profile")).user.business, true);
+    const changeRole = (decision, previous, status = 200) =>
+      call(
+        "admin",
+        { category: "account", target: acct, decision, previous },
+        "",
+        status,
+      );
+    await changeRole("approve", 1, 403);
+    await google("admin@gmail.com");
+    await changeRole("approve", 1);
+    await changeRole("approve", 1, 400);
+    await google(student, 200, "restaurant");
+    assert.equal((await call("profile")).user.business, false);
+    await call("stores", {}, "", 400);
+    await requestRole("restaurant");
+    await google("admin@gmail.com");
+    await changeRole("reject", 2);
+    await google(student);
+    assert.equal((await call("profile")).user.requestState, "rejected");
+    await requestRole("restaurant");
+    await google("admin@gmail.com");
+    await changeRole("approve", 2, 400);
+    await changeRole("approve", 3);
+    await google(student);
+    assert.equal((await call("profile")).user.business, true);
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();

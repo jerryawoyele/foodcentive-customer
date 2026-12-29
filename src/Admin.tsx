@@ -26,6 +26,10 @@ const titles = {
   events: "Activity",
 };
 type Row = {
+  account_type: string;
+  role_request: string;
+  request_state: string;
+  request_number: number;
   assisted?: boolean;
   address?: string;
   meals?: number;
@@ -66,7 +70,7 @@ type Snapshot = Record<Section, Row[]> & {
   today: string;
 };
 type Change = {
-  category: Section;
+  category: Section | "account";
   target: string | number;
   decision: string;
   previous: string | number | boolean;
@@ -274,6 +278,45 @@ export default function Admin() {
         </div>
       </div>
       <Inbox />
+      {data?.customers.some((r) => r.request_state === "pending") && (
+        <section className="account-requests">
+          <h2>Account change requests</h2>
+          {data.customers
+            .filter((r) => r.request_state === "pending")
+            .map((r) => (
+              <article className="admin-row" key={r.id}>
+                <div>
+                  <h3>{r.name}</h3>
+                  <p>{r.email}</p>
+                  <b>
+                    {label(r.account_type)} → {label(r.role_request)}
+                  </b>
+                </div>
+                <div className="decisions">
+                  {["approve", "reject"].map((decision) => (
+                    <button
+                      disabled={busy || r.suspended || r.id === data.actor}
+                      className={decision === "reject" ? "negative" : ""}
+                      key={decision}
+                      onClick={() => {
+                        setChange({
+                          category: "account",
+                          decision,
+                          target: r.id,
+                          previous: r.request_number,
+                          label: r.email + " → " + r.role_request,
+                        });
+                        dialog.current?.showModal();
+                      }}
+                    >
+                      {label(decision)}
+                    </button>
+                  ))}
+                </div>
+              </article>
+            ))}
+        </section>
+      )}
       <div className="admin-tabs">
         {sections.map((s) => (
           <button
@@ -386,7 +429,8 @@ export default function Admin() {
                   <h3>{r.name}</h3>
                   {r.email}
                   <small>
-                    {r.submissions} submissions · {r.likes} likes
+                    {label(r.account_type)} · {r.submissions} submissions ·{" "}
+                    {r.likes} likes
                   </small>
                 </div>
                 <div className="decisions">
@@ -512,7 +556,11 @@ export default function Admin() {
             <h2 id="decision-title">
               {label(change.decision)} {change.label}?
             </h2>
-            <p>{explanations[change.category]}</p>
+            <p>
+              {change.category === "account"
+                ? "Approval changes the account type. Moving to customer pauses approved listings until reviewed again. Rejection keeps the current type."
+                : explanations[change.category]}
+            </p>
             <button disabled={busy} onClick={() => load(change)}>
               Confirm {change.decision}
             </button>

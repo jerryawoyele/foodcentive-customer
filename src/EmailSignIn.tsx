@@ -26,16 +26,14 @@ export default function EmailSignIn({
       {!email ? (
         <Form key="email" submit={(v) => send(v.email.trim())}>
           <label>
-            {business ? "Business email" : "Email address"}
+            Email address
             <input
               name="email"
               type="email"
               autoComplete="email"
               maxLength={160}
               required
-              placeholder={
-                business ? "you@yourrestaurant.com" : "you@example.com"
-              }
+              placeholder="you@example.com"
             />
           </label>
           <button>Continue with email</button>
@@ -49,7 +47,10 @@ export default function EmailSignIn({
           <Form
             key="verify"
             submit={async (v) => {
-              await api("email-confirm", v);
+              await api("email-confirm", {
+                ...v,
+                accountType: business ? "restaurant" : "customer",
+              });
               location.reload();
             }}
           >

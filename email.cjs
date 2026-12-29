@@ -92,9 +92,10 @@ async function verifyCode(data, req) {
   );
   if (!result?.valid) return null;
   const user = await one(
-    "INSERT INTO customers(email,name) VALUES($1,$2) ON CONFLICT(email) DO UPDATE SET email=excluded.email WHERE NOT customers.suspended RETURNING id",
+    "INSERT INTO customers(email,name,account_type) VALUES($1,$2,$3) ON CONFLICT(email) DO UPDATE SET email=excluded.email WHERE NOT customers.suspended RETURNING id",
     result.email,
     result.email.split("@")[0],
+    data.accountType === "restaurant" ? "restaurant" : "customer",
   );
   return user && { id: user.id, authoritative: false };
 }

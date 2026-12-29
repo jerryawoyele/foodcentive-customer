@@ -44,7 +44,7 @@ async function test() {
   try {
     assert.equal((await call("restaurants", {})).code, 400);
     await db.exec(
-      "INSERT INTO customers(email,name,google_sub) VALUES ('owner@example.com','Test','test'); INSERT INTO sessions(digest,customer,expires) VALUES ('" +
+      "INSERT INTO customers(email,name,google_sub,account_type) VALUES ('owner@example.com','Test','test','restaurant'); INSERT INTO sessions(digest,customer,expires) VALUES ('" +
         require("node:crypto")
           .createHash("sha256")
           .update("tester")

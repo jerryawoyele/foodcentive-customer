@@ -18,7 +18,11 @@ declare global {
   }
 }
 
-export default function GoogleSignIn() {
+export default function GoogleSignIn({
+  restaurant = false,
+}: {
+  restaurant?: boolean;
+}) {
   const target = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState("Loading Google sign-in…");
   const [attempt, setAttempt] = useState(0);
@@ -57,7 +61,10 @@ export default function GoogleSignIn() {
           if (!active) return;
           try {
             setMessage("Signing in…");
-            await api("google", { credential });
+            await api("google", {
+              credential,
+              accountType: restaurant ? "restaurant" : "customer",
+            });
             location.reload();
           } catch (e) {
             setMessage(e instanceof Error ? e.message : "Sign-in failed.");
@@ -80,7 +87,7 @@ export default function GoogleSignIn() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, restaurant]);
   return (
     <>
       <div ref={target} className="google-button" />

@@ -120,3 +120,11 @@ ALTER TABLE meals ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FAL
 ALTER TABLE applications ADD COLUMN IF NOT EXISTS menu_file TEXT;
 
 ALTER TABLE support_messages ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id);
+
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS account_type TEXT CHECK(account_type IN ('customer','restaurant'));
+UPDATE customers c SET account_type=CASE WHEN EXISTS(SELECT 1 FROM owners o WHERE o.manager=c.id) THEN 'restaurant' ELSE 'customer' END WHERE account_type IS NULL;
+ALTER TABLE customers ALTER COLUMN account_type SET DEFAULT 'customer';
+ALTER TABLE customers ALTER COLUMN account_type SET NOT NULL;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS role_request TEXT CHECK(role_request IN ('customer','restaurant'));
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS request_state TEXT CHECK(request_state IN ('pending','approved','rejected'));
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS request_number INTEGER NOT NULL DEFAULT 0;

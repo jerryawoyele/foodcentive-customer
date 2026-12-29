@@ -29,6 +29,28 @@ async function adminApi(user, data, res) {
     };
   }
   const { category, target, decision, previous } = data;
+  if (category === "account") {
+    if (
+      !["approve", "reject"].includes(decision) ||
+      !Number.isSafeInteger(target) ||
+      target === user.id ||
+      !Number.isSafeInteger(previous)
+    )
+      return { error: "Invalid account request." };
+    const result = await one(
+      `WITH changed AS (
+    UPDATE customers SET account_type=CASE WHEN $1 THEN role_request ELSE account_type END, request_state=CASE WHEN $1 THEN 'approved' ELSE 'rejected' END
+    WHERE id=$2 AND request_number=$3 AND request_state='pending' AND NOT suspended RETURNING id,role_request
+    ), paused AS (UPDATE owners SET approved=0 WHERE approved=1 AND $1 AND manager IN (SELECT id FROM changed WHERE role_request='customer'))
+    INSERT INTO admin_events(actor,category,target,decision) SELECT $4,'account',id::text,$5||' '||role_request FROM changed RETURNING id`,
+      decision === "approve",
+      target,
+      previous,
+      user.id,
+      decision,
+    );
+    return result ? { saved: true } : { error: "Request no longer available." };
+  }
   if (decision) {
     if (
       !Object.hasOwn(actions, category) ||
@@ -78,7 +100,7 @@ async function adminApi(user, data, res) {
         `SELECT reference AS id,restaurant,area,contact,phone,email,submitted,approved,menu_file IS NOT NULL AS assisted,info->>'address' AS address,(SELECT count(*)::int FROM meals WHERE meals.ref=reference AND NOT archived) AS meals FROM applications JOIN owners ON ref=reference ORDER BY (approved=0) DESC,submitted DESC`,
       ),
       many(
-        `SELECT id,name,email,suspended,(SELECT count(*)::int FROM entries WHERE customer=u.id) AS submissions,(SELECT count(*)::int FROM likes WHERE customer=u.id) AS likes FROM customers u ORDER BY id DESC`,
+        `SELECT id,name,email,account_type,role_request,request_state,request_number,suspended,(SELECT count(*)::int FROM entries WHERE customer=u.id) AS submissions,(SELECT count(*)::int FROM likes WHERE customer=u.id) AS likes FROM customers u ORDER BY id DESC`,
       ),
       many(
         `SELECT c.id,(c.artwork IS NOT NULL) has_artwork,(SELECT actor FROM admin_events WHERE category='campaigns' AND decision='create' AND target=c.id::text LIMIT 1) created_by,c.title,c.terms,c.budget,c.spent,c.start,c."end",c.paused,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area,COALESCE(o.approved,1) approved,(SELECT count(*)::int FROM receipts WHERE campaign=c.id AND decision IS DISTINCT FROM 'Rejected') AS receipts,(SELECT count(*)::int FROM entries e JOIN receipts r ON r.code=e.code WHERE r.campaign=c.id) AS submissions FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref ORDER BY c.id DESC`,

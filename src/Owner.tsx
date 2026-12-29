@@ -55,9 +55,12 @@ export default function Owner() {
             {campaigns && stores.length > 0 ? (
               <p>Choose a location to see its campaigns.</p>
             ) : (
-              <a className="jump-link" href="/restaurant?new=1">
-                Register a restaurant →
-              </a>
+              <button
+                className="complete-onboarding"
+                onClick={() => location.assign("/restaurant?new=1")}
+              >
+                Complete Onboarding
+              </button>
             )}
           </section>{" "}
           {error && <p role="alert">{error}</p>}

@@ -1084,7 +1084,12 @@ export function Kitchen({ orders }: { orders: boolean }) {
           {orders
             ? "Orders open after approval."
             : "Set up a restaurant to start adding meals."}{" "}
-          <a href="/restaurant">Restaurant profile →</a>
+          <button
+            className="complete-onboarding"
+            onClick={() => location.assign("/restaurant")}
+          >
+            Complete Onboarding
+          </button>
         </article>
       ) : (
         <>

@@ -19,6 +19,9 @@ export type User = {
   bio: string;
   color: number;
   business?: boolean;
+  accountType: "restaurant" | "customer";
+  requestState?: "pending" | "approved" | "rejected";
+  requestedType?: string;
   joins: {
     title: string;
     closes: string;
@@ -90,7 +93,6 @@ export function Profile() {
   if (user) return <SocialProfile user={user} />;
   return (
     <div className="column account">
-      {location.pathname !== "/sign-in" && <ManageRestaurant />}
       <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />
@@ -101,6 +103,7 @@ export function Profile() {
             ? "Sign in to keep your bag, confirm delivery details and track your request. You’ll review the total before submitting."
             : "Sign in to save videos, join campaigns and track your entries."}
         </p>
+        <TypePicker />
         <GoogleSignIn />
         <EmailSignIn />
       </article>
@@ -296,6 +299,25 @@ function SocialProfile({ user }: { user: User }) {
           <button>Save changes</button>
         </Form>
       </dialog>
+    </div>
+  );
+}
+
+export function TypePicker({ restaurant = false }: { restaurant?: boolean }) {
+  return (
+    <div className="type-picker">
+      <div role="group" aria-label="Account type">
+        <a href="/profile" aria-current={!restaurant ? "page" : undefined}>
+          <Icon name="Profile" /> Customer
+        </a>
+        <a href="/restaurant" aria-current={restaurant ? "page" : undefined}>
+          <Icon name="Register" /> Restaurant
+        </a>
+      </div>
+      <small>
+        Choose your account type when joining. Existing accounts keep their
+        current type.
+      </small>
     </div>
   );
 }

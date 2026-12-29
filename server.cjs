@@ -42,17 +42,7 @@ function validDay(day) {
 const { identify, clientId } = require("./identity.cjs");
 const { adminApi, isAdmin } = require("./admin.cjs");
 
-function business(me) {
-  if (!me?.email) return false;
-  if (isAdmin(me)) return true;
-  const domain = me.email.split("@")[1] || "";
-  return (
-    /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) &&
-    !/(^|\.)(students?|gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|mac|aol|proton|protonmail|gmx|mail|fastmail|hey|zoho|yandex|tutanota|tuta|pm|qq|inbox|protonmail|rocketmail)\./i.test(
-      domain,
-    )
-  );
-}
+function business(me) {return isAdmin(me)||me?.account_type==="restaurant"}
 async function customerApi(route, data, req, res) {
   const token =
     /(?:^|;\s*)fc_session=([\w-]+)/.exec(req.headers.cookie || "")?.[1] || "";
@@ -61,7 +51,7 @@ async function customerApi(route, data, req, res) {
     !token || ["browse", "discover"].includes(route)
       ? undefined
       : await one(
-          "SELECT id,name,email,google_verified,handle,bio,color,area,prompt_area,bag,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
+          "SELECT id,name,email,account_type,role_request,request_state,google_verified,handle,bio,color,area,prompt_area,bag,autoplay,reduce_motion FROM customers JOIN sessions ON customer=id WHERE digest=$1 AND expires>$2 AND NOT suspended AND (google_sub IS NOT NULL OR email_verified)",
           digest,
           Date.now(),
         );
@@ -117,12 +107,7 @@ async function customerApi(route, data, req, res) {
     return { clientId, nonce: hash(nonce) };
   }
   if (route === "admin") return adminApi(me, data, res);
-  if (
-    route === "email-start" &&
-    data.restaurant &&
-    !business({ email: clean(data.email, 160).toLowerCase() })
-  )
-    return invalid("Use a business email with your restaurant’s own domain.");
+
   if (route === "email-start")
     return require("./email.cjs").requestCode(data, req, res);
   if (route === "google" || route === "email-confirm") {
@@ -132,7 +117,7 @@ async function customerApi(route, data, req, res) {
     const user =
       route === "email-confirm"
         ? await require("./email.cjs").verifyCode(data, req)
-        : challenge && (await identify(data.credential, hash(challenge)));
+        : challenge && (await identify(data.credential, hash(challenge),data.accountType==="restaurant"?"restaurant":"customer"));
     if (!user)
       return invalid(
         route === "email-confirm"
@@ -178,6 +163,11 @@ async function customerApi(route, data, req, res) {
     await run("DELETE FROM sessions WHERE customer=$1", me.id);
     cookie("", 0);
     return {};
+  }
+  if(route==="preferences"&&data.op==="requestRole"){
+    const desired=me.account_type==="restaurant"?"customer":"restaurant"
+    if(data.to!==desired||isAdmin(me))return invalid("Check your current account type.")
+    return await one("UPDATE customers SET role_request=$1,request_state='pending',request_number=request_number+1 WHERE id=$2 AND account_type<>$1 AND request_state IS DISTINCT FROM 'pending' RETURNING request_state",desired,me.id)||invalid("A request is already pending. Refresh your settings.")
   }
   if (route === "preferences") {
     if (
@@ -296,7 +286,7 @@ async function customerApi(route, data, req, res) {
                   )
                 ).map((r) => Number(r.target))
               : [],
-            business: business(me),
+            business: business(me),accountType:me.account_type,requestedType:me.role_request,requestState:me.request_state,
             joins: await many(
               'SELECT campaign,decision,purchased,title,c."end" AS closes FROM receipts JOIN campaigns c ON c.id=campaign WHERE buyer=$1 ORDER BY issued DESC',
               me.id,
@@ -366,11 +356,11 @@ async function api(route, data, key, me) {
       hash(key),
     );
     return (
-      linked || invalid("Use your registered business email and original key.")
+      linked || invalid("Use your registered email and original key.")
     );
   }
   if (route === "stores" && !business(me))
-    return invalid("Use a business email.");
+    return invalid("Restaurant account required.");
   if (route === "stores")
     return {
       stores: await many(
@@ -380,7 +370,7 @@ async function api(route, data, key, me) {
     };
   if (route === "restaurants") {
     if (!business(me) || me.email !== clean(data.email, 160).toLowerCase())
-      return invalid("Sign in with the matching business account.");
+      return invalid("Sign in with the matching restaurant account.");
     return register(data, me.id);
   }
   const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,c.spent,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
@@ -486,7 +476,7 @@ async function api(route, data, key, me) {
   if (editing && (!social || !Number.isSafeInteger(data.id)))
     return invalid("Only the creating admin can edit this campaign.");
   if (!social && !business(me))
-    return invalid("Sign in with your business account.");
+    return invalid("Sign in with a restaurant account.");
   const owner = social
     ? { ref: null, approved: 1 }
     : await one(

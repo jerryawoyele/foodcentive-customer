@@ -21,7 +21,7 @@ export default function Settings({ user }: { user: User }) {
           {user.admin
             ? "Administrator"
             : user.business
-              ? "Business account"
+              ? "Restaurant account"
               : "Customer account"}
         </p>
         <a className="profile-link" href="/profile?edit=1">
@@ -29,6 +29,48 @@ export default function Settings({ user }: { user: User }) {
         </a>
       </article>
       <article>
+        {!user.admin && (
+          <section className="account-request">
+            <h2>Account type</h2>
+            {user.requestState === "pending" ? (
+              <p role="status">
+                Your request to switch to a {user.requestedType} account is
+                awaiting admin review.
+              </p>
+            ) : (
+              <>
+                {user.requestState === "rejected" && (
+                  <p>
+                    Your last request was declined. You can submit a new
+                    request.
+                  </p>
+                )}
+                {user.requestState === "approved" && (
+                  <p>Your account change was approved.</p>
+                )}
+                <p>
+                  Changes require admin approval.{" "}
+                  {user.business
+                    ? "Switching to customer pauses your restaurant listings and removes management access."
+                    : "Restaurant accounts can set up a menu and submit a storefront for review."}
+                </p>
+                <Form
+                  submit={async () => {
+                    await api("preferences", {
+                      op: "requestRole",
+                      to: user.business ? "customer" : "restaurant",
+                    });
+                    location.reload();
+                  }}
+                >
+                  <button>
+                    Request {user.business ? "customer" : "restaurant"} account
+                  </button>
+                </Form>
+              </>
+            )}
+          </section>
+        )}
         <h2>Preferences</h2>
         <Form
           submit={async (v) => {

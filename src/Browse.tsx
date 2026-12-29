@@ -163,7 +163,7 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
           >
             {!playing && active ? "▶" : ""}
           </button>
-          <span className="sample">Sample story</span>
+          <span className="sample">Sample review</span>
           <span className="timeline" aria-hidden="true" />
         </>
       )}
@@ -253,8 +253,8 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     const el = reels.current;
     if (!el) return;
     cancelAnimationFrame(frame.current);
-    const top = Math.min(items.length - 1, Math.max(0, i)) * el.clientHeight;
-    const from = el.scrollTop,
+    const top = Math.min(items.length - 1, Math.max(0, i)) * el.clientWidth;
+    const from = el.scrollLeft,
       start = performance.now();
     el.style.scrollSnapType = "none";
     function step(now: number) {
@@ -263,7 +263,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
         instant || matchMedia("(prefers-reduced-motion: reduce)").matches
           ? 1
           : Math.min(1, Math.max(0, (now - start) / 320));
-      el.scrollTop = from + (top - from) * (1 - (1 - t) ** 3);
+      el.scrollLeft = from + (top - from) * (1 - (1 - t) ** 3);
       if (t < 1) frame.current = requestAnimationFrame(step);
       else {
         frame.current = 0;
@@ -283,12 +283,12 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
     }
     function arrows(e: KeyboardEvent) {
       if (document.querySelector("dialog[open]:not(.watch-dialog)")) return;
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+      if (["ArrowLeft", "ArrowRight", "PageUp", "PageDown"].includes(e.key)) {
         e.preventDefault();
         const el = reels.current!;
         jump(
-          Math.round(el.scrollTop / el.clientHeight) +
-            (e.key.endsWith("Up") ? -1 : 1),
+          Math.round(el.scrollLeft / el.clientWidth) +
+            (e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 1),
         );
       }
     }
@@ -306,13 +306,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       last = 0,
       consumed = false;
     function wheel(e: WheelEvent) {
-      if (
-        e.ctrlKey ||
-        Math.abs(e.deltaX) > Math.abs(e.deltaY) ||
-        nested(e.target) ||
-        !e.cancelable
-      )
-        return;
+      if (e.ctrlKey || nested(e.target) || !e.cancelable) return;
       e.preventDefault();
       const now = performance.now();
       if (now - last > 115) {
@@ -322,8 +316,8 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       last = now;
       if (consumed) return;
       distance +=
-        e.deltaY *
-        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el!.clientHeight : 1);
+        (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) *
+        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el!.clientWidth : 1);
       if (Math.abs(distance) < 24) return;
       consumed = true;
       jump(current.current + Math.sign(distance));
@@ -386,187 +380,118 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
         reduced.matches ? 0 : 210,
       );
     }
-    let settleTimer = 0;
     let drag:
       | {
+          id: number;
           x: number;
           y: number;
           start: number;
           time: number;
-          moving: boolean;
-          sideways?: boolean;
+          axis?: "close" | "page";
         }
       | undefined;
-    function canPull(target: EventTarget | null) {
-      return (
-        viewer &&
-        !closing &&
-        target instanceof Element &&
-        !target.closest(".reelbar, a, .dish-modal")
-      );
-    }
-    // A vertical swipe in the middle still scrolls the feed. The side
-    // strips also accept straight up/down pulls for dismissal.
-    function isPull(startX: number, dx: number, dy: number) {
-      if (!viewer) return false;
-      const bounds = viewer.getBoundingClientRect();
-      const edge = Math.min(48, bounds.width * 0.12);
-      return (
-        startX - bounds.left < edge ||
-        bounds.right - startX < edge ||
-        Math.abs(dx) >= Math.abs(dy) * 0.65
-      );
-    }
-    function begin(e: TouchEvent) {
-      if (e.touches.length !== 1 || nested(e.target)) {
-        finish();
-        return;
-      }
-      const t = e.touches[0];
-      drag = {
-        x: t.clientX,
-        y: t.clientY,
-        start: current.current,
-        time: e.timeStamp,
-        moving: false,
-      };
-    }
-    function move(e: TouchEvent) {
-      if (!drag || e.touches.length !== 1 || !e.cancelable) return;
-      const dx = e.touches[0].clientX - drag.x;
-      const dy = drag.y - e.touches[0].clientY;
+    let suppressUntil = 0;
+    function begin(e: PointerEvent) {
       if (
-        !drag.moving &&
-        !drag.sideways &&
-        Math.hypot(dx, dy) >= 6 &&
-        isPull(drag.x, dx, dy) &&
-        canPull(e.target)
+        !e.isPrimary ||
+        e.button !== 0 ||
+        closing ||
+        nested(e.target) ||
+        !(e.target instanceof Element) ||
+        e.target.closest(".reelbar, a, .dish-modal")
       )
-        drag.sideways = true;
-      if (drag.sideways) {
-        e.preventDefault();
-        pull(dx, -dy);
         return;
-      }
-      if (!drag.moving) {
-        if (Math.abs(dy) < 6) return;
-        if (Math.abs(dy) < Math.abs(dx)) {
-          if (Math.abs(dx) < 8) return;
-          drag = undefined;
-          return;
-        }
-        cancelAnimationFrame(frame.current);
-        frame.current = 0;
-        drag.moving = true;
-        el!.style.scrollSnapType = "none";
-      }
-      e.preventDefault();
-      const h = el!.clientHeight;
-      el!.scrollTop = drag.start * h + Math.max(-h, Math.min(h, dy));
-    }
-    function finish(e?: TouchEvent) {
-      const swipe = drag;
-      drag = undefined;
-      if (swipe?.sideways) {
-        releasePull(
-          e?.type === "touchend" ? e.changedTouches[0].clientX - swipe.x : 0,
-          e?.type === "touchend" ? e.changedTouches[0].clientY - swipe.y : 0,
-          (e?.timeStamp || 0) - swipe.time,
-        );
-        return;
-      }
-      if (!swipe?.moving) return;
-      const dy =
-        e?.type === "touchend" ? swipe.y - e.changedTouches[0].clientY : 0;
-      const speed =
-        Math.abs(dy) / Math.max(1, (e?.timeStamp || 0) - swipe.time);
-      const advance =
-        Math.abs(dy) > el!.clientHeight * 0.23 ||
-        (Math.abs(dy) > 24 && speed > 0.35);
-      const target = swipe.start + (advance ? Math.sign(dy) : 0);
-      // Keep snapping disabled during the settle animation so the browser
-      // doesn't first jump to the closest edge.
-      jump(target);
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(restore, 650);
-    }
-    function restore() {
-      if (!drag?.moving && !frame.current)
-        el!.style.removeProperty("scroll-snap-type");
-    }
-    let mouse:
-      | { id: number; x: number; y: number; time: number; moving: boolean }
-      | undefined;
-    function pointerStart(e: PointerEvent) {
-      if (e.pointerType === "touch" || e.button !== 0 || !canPull(e.target))
-        return;
-      mouse = {
+      suppressUntil = 0;
+      drag = {
         id: e.pointerId,
         x: e.clientX,
         y: e.clientY,
+        start: current.current,
         time: e.timeStamp,
-        moving: false,
       };
     }
-    function pointerMove(e: PointerEvent) {
-      if (!mouse || e.pointerId !== mouse.id) return;
-      const dx = e.clientX - mouse.x;
-      if (!mouse.moving) {
-        if (Math.max(Math.abs(dx), Math.abs(e.clientY - mouse.y)) < 8) return;
-        if (!isPull(mouse.x, dx, e.clientY - mouse.y)) {
-          mouse = undefined;
+    function move(e: PointerEvent) {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (!drag.axis) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dy) > Math.abs(dx) && !viewer) {
+          drag = undefined;
           return;
         }
-        mouse.moving = true;
+        drag.axis = Math.abs(dy) > Math.abs(dx) ? "close" : "page";
         el!.setPointerCapture(e.pointerId);
+        cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        el!.style.scrollSnapType = "none";
       }
-      pull(dx, e.clientY - mouse.y);
+      if (drag.axis === "close") pull(dx * 0.25, dy);
+      else {
+        const w = el!.clientWidth;
+        el!.scrollLeft = drag.start * w - Math.max(-w, Math.min(w, dx));
+      }
     }
-    function pointerEnd(e: PointerEvent) {
-      if (!mouse || e.pointerId !== mouse.id) return;
-      if (mouse.moving)
-        releasePull(
-          e.type === "pointerup" ? e.clientX - mouse.x : 0,
-          e.type === "pointerup" ? e.clientY - mouse.y : 0,
-          e.timeStamp - mouse.time,
-        );
-      mouse = undefined;
+    function finish(e: PointerEvent) {
+      if (!drag || drag.id !== e.pointerId) return;
+      const d = drag;
+      drag = undefined;
+      if (!d.axis) return;
+      suppressUntil = performance.now() + 350;
+      const dx = e.type === "pointerup" ? e.clientX - d.x : 0,
+        dy = e.type === "pointerup" ? e.clientY - d.y : 0;
+      const elapsed = Math.max(1, e.timeStamp - d.time);
+      if (d.axis === "close") {
+        jump(d.start, true);
+        releasePull(dx * 0.25, dy, elapsed);
+        return;
+      }
+      const advance =
+        Math.abs(dx) > el!.clientWidth * 0.2 ||
+        (Math.abs(dx) > 24 && Math.abs(dx) / elapsed > 0.35);
+      jump(d.start - (advance ? Math.sign(dx) : 0));
     }
-    function pointerLeave() {
-      if (!mouse?.moving) mouse = undefined;
+    function tap(e: MouseEvent) {
+      if (!e.detail) return;
+      if (performance.now() < suppressUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (
+        !(e.target instanceof Element) ||
+        !e.target.closest(".play") ||
+        e.target.closest(".reel")?.querySelector(".more")
+      )
+        return;
+      const r = el!.getBoundingClientRect(),
+        x = (e.clientX - r.left) / r.width;
+      if (x > 0.26 && x < 0.74) return;
+      e.stopPropagation();
+      e.preventDefault();
+      jump(current.current + (x < 0.5 ? -1 : 1));
     }
-    el.addEventListener("pointerdown", pointerStart);
-    el.addEventListener("pointermove", pointerMove);
-    el.addEventListener("pointerup", pointerEnd);
-    el.addEventListener("pointercancel", pointerEnd);
-    el.addEventListener("lostpointercapture", pointerEnd);
-    el.addEventListener("pointerleave", pointerLeave);
+    el.addEventListener("click", tap, true);
+    el.addEventListener("pointerdown", begin);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", finish);
+    el.addEventListener("pointercancel", finish);
+    el.addEventListener("lostpointercapture", finish);
     el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("touchstart", begin, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", finish);
-    el.addEventListener("touchcancel", finish);
-    el.addEventListener("scrollend", restore);
     const resize = new ResizeObserver(() => jump(current.current, true));
     if (reels.current) resize.observe(reels.current);
     window.addEventListener("keydown", arrows);
     return () => {
       resize.disconnect();
       cancelAnimationFrame(frame.current);
-      window.clearTimeout(settleTimer);
       resetPull();
-      el.removeEventListener("pointerdown", pointerStart);
-      el.removeEventListener("pointermove", pointerMove);
-      el.removeEventListener("pointerup", pointerEnd);
-      el.removeEventListener("pointercancel", pointerEnd);
-      el.removeEventListener("lostpointercapture", pointerEnd);
-      el.removeEventListener("pointerleave", pointerLeave);
+      el.removeEventListener("click", tap, true);
+      el.removeEventListener("pointerdown", begin);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", finish);
+      el.removeEventListener("pointercancel", finish);
+      el.removeEventListener("lostpointercapture", finish);
       el.removeEventListener("wheel", wheel);
-      el.removeEventListener("touchstart", begin);
-      el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", finish);
-      el.removeEventListener("touchcancel", finish);
-      el.removeEventListener("scrollend", restore);
       window.removeEventListener("keydown", arrows);
     };
   }, [items.length]);
@@ -577,7 +502,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       </p>
     );
   return (
-    <div className="stage">
+    <div className="stage review-stage">
       <div
         className="reels"
         data-story={items[index] ? key(items[index]) : undefined}
@@ -589,7 +514,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
             0,
             Math.min(
               items.length - 1,
-              Math.round(el.scrollTop / el.clientHeight),
+              Math.round(el.scrollLeft / el.clientWidth),
             ),
           );
           setIndex(current.current);
@@ -603,7 +528,7 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
           ),
         )}
       </div>
-      <div className="rocker" role="group" aria-label="Video navigation">
+      <div className="rocker" role="group" aria-label="Review navigation">
         <button
           aria-label="Previous review"
           disabled={!index}
@@ -1565,15 +1490,15 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
           Campaigns
         </a>
       </div>
-      <section aria-label="Stories" className="fc-stories">
+      <section aria-label="Reviews" className="fc-stories">
         <div className="fc-line">
-          <h2>Stories</h2>
+          <h2>Reviews</h2>
           <a href="/trending">
             See more <Icon name="Arrow" />
           </a>
         </div>
         {!catalog && !failed ? (
-          <div className="clip-grid" role="status" aria-label="Loading stories">
+          <div className="clip-grid" role="status" aria-label="Loading reviews">
             {Array.from({ length: 6 }, (_, i) => (
               <ClipPlaceholder key={i} />
             ))}
@@ -1582,12 +1507,12 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
           <VideoGrid items={stories.slice(0, 12)} />
         ) : (
           <p>
-            No matching stories. <a href="/trending">View all videos</a>
+            No matching reviews. <a href="/trending">View all videos</a>
           </p>
         )}
         {failed && (
           <p role="alert">
-            Only sample stories are available. <a href="/">Retry</a>
+            Only sample reviews are available. <a href="/">Retry</a>
           </p>
         )}
       </section>

@@ -1,7 +1,7 @@
 import EmailSignIn from "./EmailSignIn";
 import GoogleSignIn from "./GoogleSignIn";
 import { useContext, useState, useEffect } from "react";
-import { Customer, type User } from "./Customer";
+import { TypePicker, Customer, type User } from "./Customer";
 import { api, Form, PageSkeleton, Icon } from "./ui";
 import { shop, type Management } from "./Shop";
 import {
@@ -250,10 +250,6 @@ function Setup({
       </div>
       <div className="mc-layout">
         <article className="mc-stack">
-          <div className="eyebrow">
-            Step {available.indexOf(step) + 1} of {available.length} ·{" "}
-            {user.email}
-          </div>
           <h1>
             {
               [
@@ -473,12 +469,10 @@ function Setup({
           )}
           {step === 3 && (
             <>
-              <p>
-                Start with a signature dish. Add more from Menu whenever you’re
-                ready.
-              </p>
               <details className="mc-import">
-                <summary>Import a menu or request help</summary>
+                <summary>
+                  Import a menu or request help <Icon name="Down" />
+                </summary>
                 <div className="mc-stack">
                   <label>
                     Import a CSV spreadsheet
@@ -748,7 +742,7 @@ export default function Register() {
             dishes and receive meal enquiries.
           </p>
           {[
-            "Verify your business email",
+            "Verify your email",
             "Build your storefront and menu",
             "Preview and submit for review",
           ].map((x, i) => (
@@ -767,13 +761,19 @@ export default function Register() {
           <h2>Register or sign in</h2>
           {user ? (
             <>
-              <p>Switch to a business email to manage your restaurant.</p>
+              <p>
+                You’re signed in as a customer. Request restaurant access in
+                account settings.
+              </p>
+              <a className="pill" href="/settings">
+                Account settings
+              </a>
               {logout}
             </>
           ) : (
             <>
-              <p>Use your business Google account or get an email code.</p>
-              <GoogleSignIn />
+              <TypePicker restaurant />
+              <GoogleSignIn restaurant />
               <EmailSignIn business />
             </>
           )}
@@ -800,7 +800,9 @@ export default function Register() {
   return (
     <div className="merchant column mc-stack">
       <h1>Restaurant profile</h1>
-      <small>{user.email}</small>
+      <a href="/settings" className="jump-link">
+        Account settings →
+      </a>
       {error && <p role="alert">{error}</p>}
       {stores?.map((s) => (
         <article key={s.ref} className="mc-stack">

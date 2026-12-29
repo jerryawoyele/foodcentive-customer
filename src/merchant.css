@@ -440,3 +440,29 @@ dialog.mc-editor {
 .mc-metrics small {
   color: var(--ink);
 }
+
+main .mc-import {
+  margin: 0;
+  padding: 0 16px;
+  border: 0;
+}
+main .mc-import summary {
+  margin: 0;
+  padding: 12px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  list-style: none;
+  border: 0;
+  text-decoration: none;
+}
+main .mc-import summary:after {
+  display: none;
+}
+main .mc-import[open] summary svg {
+  transform: rotate(180deg);
+}
+main .mc-import[open] {
+  padding-bottom: 16px;
+}
