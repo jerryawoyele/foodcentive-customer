@@ -4,7 +4,9 @@ header .feature-tools {
   width: 42px;
   height: 42px;
   flex: none;
-  background: transparent;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
 }
 .fc-home {
   width: min(100%, 1260px);
@@ -149,7 +151,7 @@ header .feature-tools {
   margin: 0;
 }
 .fc-home .dish-grid article {
-  padding: 14px;
+  padding: 18px;
   gap: 2px;
   border-radius: 22px;
   overflow: hidden;
@@ -167,7 +169,7 @@ header .feature-tools {
   margin: 6px 0;
 }
 .fc-home .dish-grid p {
-  margin: 8px 0;
+  margin: 12px 0;
 }
 .fc-home .shops a {
   overflow: hidden;
@@ -654,6 +656,7 @@ header .feature-tools > button svg {
   overscroll-behavior: contain;
 }
 #feature-list a.notice {
+  padding: 16px 18px;
   display: grid;
   gap: 5px;
   line-height: 1.4;
@@ -676,4 +679,43 @@ main article.notice-order {
   border-color: #8865ad;
   background: #f6f0ff;
   scroll-margin-top: 90px;
+}
+
+.fc-stories .clip-card strong,
+.fc-stories .clip-card .clip-price {
+  padding-inline: 4px;
+}
+.fc-home .dish-grid button.meal-watch {
+  position: relative;
+  display: block;
+  width: fit-content;
+  min-height: 40px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+.fc-home .dish-grid button.meal-watch:has(img) {
+  width: 100%;
+}
+.meal-watch .fc-photo {
+  margin: 0;
+}
+.meal-watch span {
+  display: inline-block;
+  padding: 8px 12px;
+  border-radius: 24px;
+  background: var(--lav);
+  font-size: 13px;
+}
+.meal-watch img + span {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  color: white;
+  background: #25172dc9;
+}
+.watch-dialog .review-stage .reel {
+  touch-action: pinch-zoom;
 }

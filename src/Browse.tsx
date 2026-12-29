@@ -421,7 +421,8 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
           return;
         }
         drag.axis = Math.abs(dy) > Math.abs(dx) ? "close" : "page";
-        el!.setPointerCapture(e.pointerId);
+        if (e.buttons || e.pointerType === "touch")
+          el!.setPointerCapture(e.pointerId);
         cancelAnimationFrame(frame.current);
         frame.current = 0;
         el!.style.scrollSnapType = "none";
@@ -433,6 +434,9 @@ function Feed({ items, initial }: { items: Story[]; initial?: number }) {
       }
     }
     function finish(e: PointerEvent) {
+      // Touch starts with implicit capture on the child. Its release bubbles
+      // when the viewer takes capture and must not cancel the active swipe.
+      if (e.type === "lostpointercapture" && e.target !== el) return;
       if (!drag || drag.id !== e.pointerId) return;
       const d = drag;
       drag = undefined;
@@ -1470,6 +1474,7 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
       [s.title, s.area, s.restaurant].join(" ").toLowerCase().includes(query) ||
       (!!s.meal && found.has(s.meal)),
   );
+  const mealViewer = useViewer(stories, false);
   function reset() {
     choose("");
     find("");
@@ -1554,15 +1559,19 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
           </form>
         </dialog>
       </div>
-      <section aria-label="Reviews" className="fc-stories">
+      <section aria-label="Trending" className="fc-stories">
         <div className="fc-line">
-          <h2>Reviews</h2>
+          <h2>Trending</h2>
           <a href="/trending">
             See more <Icon name="Arrow" />
           </a>
         </div>
         {!catalog && !failed ? (
-          <div className="clip-grid" role="status" aria-label="Loading reviews">
+          <div
+            className="clip-grid"
+            role="status"
+            aria-label="Loading trending videos"
+          >
             {Array.from({ length: 6 }, (_, i) => (
               <ClipPlaceholder key={i} />
             ))}
@@ -1660,18 +1669,33 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
           category={category}
           sort={sort}
           preview={(m) => {
-            const sample = samples.find((s) => s.meal === m.id);
-            return sample ? (
-              <img
-                className="fc-photo"
-                loading="lazy"
-                alt={sample.title}
-                src={photo(sample)}
-              />
-            ) : null;
+            const index = stories.findIndex(
+              (s) => s.meal === m.id && s.ref === m.ref,
+            );
+            if (index < 0) return null;
+            const story = stories[index];
+            return (
+              <button
+                type="button"
+                className="meal-watch"
+                aria-label={"Watch " + m.name}
+                onClick={() => mealViewer.open(index)}
+              >
+                {!story.url && !m.has_photo && (
+                  <img
+                    className="fc-photo"
+                    loading="lazy"
+                    alt=""
+                    src={photo(story)}
+                  />
+                )}
+                <span>▶ Watch video</span>
+              </button>
+            );
           }}
         />
       )}
+      {mealViewer.dialog}
       {!(byStore ? stores : matching).length && (
         <div className="fc-empty">
           {byStore ? "No matching restaurants. " : ""}
