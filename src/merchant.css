@@ -466,3 +466,7 @@ main .mc-import[open] summary svg {
 main .mc-import[open] {
   padding-bottom: 16px;
 }
+
+.mc-stack .email-login label:has(input[type="email"]) + button {
+  margin-top: 16px;
+}

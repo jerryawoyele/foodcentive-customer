@@ -1591,7 +1591,7 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
       </section>
       <div className="fc-line fc-browse">
         <div className="fc-switch" role="group" aria-label="Browse by">
-          {["Category", "Restaurant"].map((v, i) => (
+          {["Menu", "Restaurant"].map((v, i) => (
             <button
               key={v}
               aria-pressed={byStore === !!i}

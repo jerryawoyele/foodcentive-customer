@@ -93,6 +93,7 @@ export function Profile() {
   if (user) return <SocialProfile user={user} />;
   return (
     <div className="column account">
+      <ManageRestaurant />
       <article className="signin google-profile">
         <span className="badge-icon">
           <Icon name="Profile" />
@@ -103,7 +104,6 @@ export function Profile() {
             ? "Sign in to keep your bag, confirm delivery details and track your request. You’ll review the total before submitting."
             : "Sign in to save videos, join campaigns and track your entries."}
         </p>
-        <TypePicker />
         <GoogleSignIn />
         <EmailSignIn />
       </article>
