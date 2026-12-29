@@ -158,17 +158,26 @@ function Notifications({
         box.current?.querySelector("button")?.focus();
       }
     }
-    document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
     document.addEventListener("keydown", escape);
     return () => {
-      document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
   return (
     <div className="feature-tools" ref={box}>
+      {open && (
+        <div
+          className="notice-backdrop"
+          aria-hidden="true"
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+          }}
+        />
+      )}
       <button
         aria-label={unread ? "Notifications, unread updates" : "Notifications"}
         title="Notifications"

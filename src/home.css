@@ -392,6 +392,16 @@ main button.complete-onboarding {
   text-decoration: none;
 }
 
+.notice-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background: transparent;
+  touch-action: manipulation;
+}
+.feature-tools > button[aria-expanded="true"] {
+  z-index: 9;
+}
 .feature-tools > button {
   display: grid;
   place-items: center;
