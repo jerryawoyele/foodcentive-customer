@@ -1081,9 +1081,11 @@ export function Kitchen({ orders }: { orders: boolean }) {
       {error && <p role="alert">{error}</p>}
       {stores && !stores.length ? (
         <article>
-          {orders
-            ? "Orders open after approval."
-            : "Set up a restaurant to start adding meals."}{" "}
+          <p>
+            {orders
+              ? "Orders open after approval."
+              : "Set up a restaurant to start adding meals."}
+          </p>
           <button
             className="complete-onboarding"
             onClick={() => location.assign("/restaurant")}

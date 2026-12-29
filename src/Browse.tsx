@@ -1078,7 +1078,7 @@ export function ProfileClips({ liked = false }: { liked?: boolean }) {
         .catch(() => fail(true));
   }, [liked]);
   if (!user) return null;
-  if (liked && error) return <p role="alert">Unable to load saved videos.</p>;
+  if (liked && error) return <p role="alert">Unable to load saved reviews.</p>;
   if (liked && !list) return <TabSkeleton />;
   const items = liked
     ? list!.filter((s) => user.likes.includes(key(s)))
@@ -1189,10 +1189,9 @@ export default function Browse({ discover }: { discover: boolean }) {
     return (
       <>
         {" "}
-        <div className="fc-line">
-          <h1>Trending</h1>
-          <a href="/">← Home</a>
-        </div>
+        <a className="review-back" href="/">
+          ← Back
+        </a>
         <VideoGrid
           items={
             query.has("liked")
@@ -1450,6 +1449,7 @@ function RestaurantInfo({ store }: { store: string }) {
 }
 
 function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
+  const filter = useRef<HTMLDialogElement>(null);
   const { meals } = useContext(Food);
   const [search, find] = useState(""),
     [category, choose] = useState(""),
@@ -1487,10 +1487,72 @@ function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
             onChange={(e) => find(e.target.value)}
           />
         </div>
-        <a href="/campaigns">
-          <Icon name="Campaigns" />
-          Campaigns
-        </a>
+        <button
+          className="home-filter"
+          onClick={() => filter.current?.showModal()}
+        >
+          <Icon name="Filter" />
+          Filter{category || sort ? " •" : ""}
+        </button>
+        <dialog
+          ref={filter}
+          aria-label="Filter meals"
+          className="campaign-modal"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) filter.current?.close();
+          }}
+        >
+          <div className="modal-head">
+            <h2>Filter meals</h2>
+            <button
+              aria-label="Close filters"
+              onClick={() => filter.current?.close()}
+            >
+              <Icon name="Close" />
+            </button>
+          </div>
+          <form
+            method="dialog"
+            key={category + ":" + sort + ":" + byStore}
+            onSubmit={(e) => {
+              e.preventDefault();
+              filter.current?.close();
+              const f = new FormData(e.currentTarget);
+              choose(String(f.get("category")));
+              order(String(f.get("sort")));
+              toggle(f.get("view") === "restaurants");
+            }}
+          >
+            <label>
+              Category
+              <select name="category" defaultValue={category}>
+                <option value="">All categories</option>
+                {categories.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Show
+              <select
+                name="view"
+                defaultValue={byStore ? "restaurants" : "meals"}
+              >
+                <option value="meals">Meals</option>
+                <option value="restaurants">Restaurants</option>
+              </select>
+            </label>
+            <label>
+              Sort meals by
+              <select name="sort" defaultValue={sort}>
+                <option value="">Trending</option>
+                <option value="price">Lowest price</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+            <button type="submit">Apply filters</button>
+          </form>
+        </dialog>
       </div>
       <section aria-label="Reviews" className="fc-stories">
         <div className="fc-line">

@@ -89,9 +89,31 @@ const campaignPath = /^\/campaigns\/(\d+)\/?$/;
 const internalPage = (path: string) =>
   customerPages.has(path) || campaignPath.test(path);
 const pageKey = () => location.pathname + location.search + location.hash;
-function Features() {
+function Notifications({ user }: { user?: User | null }) {
+  const [updates, set] = useState<
+    { id: number; restaurant: string; status: string }[] | null
+  >();
+
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || !user) return;
+    let live = true;
+    set(undefined);
+    api<{ orders: { id: number; restaurant: string; status: string }[] }>(
+      "shop",
+      { op: "history" },
+    )
+      .then((r) => {
+        if (live) set(r.orders.slice(0, 3));
+      })
+      .catch(() => {
+        if (live) set(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, user?.id]);
   useEffect(() => {
     if (!open) return;
     function outside(e: Event) {
@@ -116,27 +138,39 @@ function Features() {
   return (
     <div className="feature-tools" ref={box}>
       <button
-        aria-label="Features"
-        title="Features"
+        aria-label="Notifications"
+        title="Notifications"
         aria-expanded={open}
         aria-controls={open ? "feature-list" : undefined}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="Features" />
+        <Icon name="Notifications" />
       </button>
       {open && (
         <div id="feature-list">
-          <strong>Features</strong>
-          {[
-            ["/trending", "Trending", "Reviews"],
-            ["/discover", "Discover", "Discover food"],
-            ["/complaints", "Complaints", "Complaints"],
-          ].map(([href, icon, label]) => (
-            <a key={href} href={href} onClick={() => setOpen(false)}>
-              <Icon name={icon} />
-              {label}
-            </a>
-          ))}
+          <strong>Notifications</strong>
+          {!user ? (
+            <a href="/profile">Sign in for order updates</a>
+          ) : (
+            <>
+              {user.requestState && (
+                <a href="/settings">Account change · {user.requestState}</a>
+              )}
+              {updates === undefined ? (
+                <p>Checking orders…</p>
+              ) : updates === null ? (
+                <a href="/orders">Check your orders</a>
+              ) : updates.length ? (
+                updates.map((o) => (
+                  <a key={o.id} href="/orders">
+                    {o.restaurant} · #{o.id} · {o.status}
+                  </a>
+                ))
+              ) : (
+                <p>No order updates yet.</p>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
@@ -169,7 +203,7 @@ function App() {
       ]
     : [
         ["/", "Home"],
-        ["/orders", "Order"],
+        ["/orders", "Orders"],
         ["/wallet", "Wallet"],
         ["/campaigns", "Campaigns"],
         ["/profile", "Profiles"],
@@ -321,7 +355,7 @@ function App() {
         <Area />
         {!restaurant && (
           <>
-            <Features key={page} />
+            <Notifications user={user} key={page} />
             <BagButton />
           </>
         )}

@@ -13,6 +13,7 @@ export function Footer() {
   return (
     <footer className="site-end">
       <div className="end-links">
+        <a href="/complaints">Make a complaint</a>
         {pages.map((path) => (
           <a key={path} href={path}>
             {titles[path]}
@@ -237,7 +238,6 @@ export function Wallet() {
   const { user } = useContext(Customer);
   return (
     <div className="column fc-account">
-      <h1>Wallet</h1>
       <section className="fc-wallet">
         <Icon name="Wallet" />
         <small>FoodCentive · NGN</small>
@@ -288,7 +288,9 @@ export function Complaints() {
   }, [user?.id, sent]);
   return (
     <div className="column fc-account">
-      <h1>Complaints</h1>
+      <a className="review-back" href="/profile">
+        ← Back
+      </a>
       <article>
         {sent ? (
           <div role="status">

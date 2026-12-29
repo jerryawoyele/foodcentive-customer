@@ -60,7 +60,7 @@ export default function Area() {
         title={label}
         onClick={() => {
           set(user ? user.area : guest);
-          toggle(!user);
+          toggle(true);
           modal.current?.showModal();
         }}
       >
@@ -114,6 +114,15 @@ export default function Area() {
                 Choose your Lagos area. This does not set a delivery address.
               </p>
               <AreaSelect area={area} change={set} />
+              {user && (
+                <button
+                  type="button"
+                  className="area-mode"
+                  onClick={() => toggle(false)}
+                >
+                  Find my area automatically
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -122,6 +131,13 @@ export default function Area() {
                 request GPS coordinates.
               </p>
               {user?.area && <p>Current area · {label}</p>}
+              <button
+                type="button"
+                className="area-mode"
+                onClick={() => toggle(true)}
+              >
+                Choose a neighbourhood
+              </button>
             </>
           )}
           <button>{manual ? "Save area" : "Use approximate location"}</button>

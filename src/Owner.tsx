@@ -52,8 +52,8 @@ export default function Owner() {
               {stores.filter((s) => s.approved === 1).length} approved ·{" "}
               {stores.filter((s) => s.approved === 0).length} pending
             </p>
-            {campaigns && stores.length > 0 ? (
-              <p>Choose a location to see its campaigns.</p>
+            {stores.length > 0 ? (
+              <p>Choose a location to manage it.</p>
             ) : (
               <button
                 className="complete-onboarding"

@@ -54,7 +54,7 @@ export function SaveVideo({ story }: { story: string }) {
   return (
     <button
       className="heart"
-      aria-label={liked ? "Remove from saved videos" : "Save video"}
+      aria-label={liked ? "Remove from saved reviews" : "Save video"}
       aria-pressed={liked}
       onClick={() => like(story)}
     >
@@ -226,12 +226,12 @@ function SocialProfile({ user }: { user: User }) {
       {tab === "Saved" &&
         (user.likes.length ? (
           <>
-            <h2>Saved Videos</h2>
+            <h2>Saved reviews</h2>
             <ProfileClips key="likes" liked />
           </>
         ) : (
           <article>
-            <h2>Saved Videos</h2>
+            <h2>Saved reviews</h2>
             <p>Open a video, expand its details and tap the bookmark.</p>
             <a href="/trending">Explore Trending →</a>
           </article>
