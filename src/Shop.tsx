@@ -1,3 +1,5 @@
+import { lazy } from "react";
+const MenuManager = lazy(() => import("./MenuManager"));
 import { WatchVideo } from "./Browse";
 import sampleMeals from "../sample-meals.json";
 import { createPortal } from "react-dom";
@@ -11,8 +13,11 @@ import {
 } from "react";
 import { Form, api, Icon } from "./ui";
 import { Customer } from "./Customer";
-type Extra = { name: string; price: number };
-type Meal = {
+export type Extra = { size?: boolean; name: string; price: number };
+export type Meal = {
+  has_photo?: boolean;
+  archived?: boolean;
+  featured?: boolean;
   stars?: number;
   votes?: number;
   id: number;
@@ -159,12 +164,13 @@ type Store = {
   approved: number;
   area: string;
 };
-type Management = {
+export type Management = {
   meals: Meal[];
   videos: { id: number; url: string; title: string; meal: number | null }[];
   orders: Order[];
 };
-const shop = <T,>(op: string, data = {}) => api<T>("shop", { op, ...data });
+export const shop = <T,>(op: string, data = {}) =>
+  api<T>("shop", { op, ...data });
 const money = (n: number) => "₦" + n.toLocaleString("en-NG");
 const menuPath = (ref: string) =>
   "/discover?restaurant=" + encodeURIComponent(ref);
@@ -353,24 +359,53 @@ function Buy({
                 </strong>
                 <DecisionInfo meal={m} />
                 <p>{m.description}</p>
-                {m.extras.length > 0 && <h3>Extras per portion</h3>}
-                {m.extras.map((x, i) => (
-                  <label className="extra" key={i}>
-                    <input
-                      type="checkbox"
-                      checked={extras.includes(i)}
-                      onChange={(e) =>
+                {m.extras.some((x) => x.size) && (
+                  <label>
+                    Portion size
+                    <select
+                      value={extras.find((i) => m.extras[i].size) ?? ""}
+                      onChange={(e) => {
+                        const list = extras.filter((i) => !m.extras[i].size);
                         pick(
-                          e.target.checked
-                            ? [...extras, i]
-                            : extras.filter((v) => v !== i),
-                        )
-                      }
-                    />
-                    {x.name}
-                    <b>+{money(x.price)}</b>
+                          e.target.value === ""
+                            ? list
+                            : [...list, Number(e.target.value)],
+                        );
+                      }}
+                    >
+                      <option value="">Regular · {money(m.price)}</option>
+                      {m.extras.map(
+                        (x, i) =>
+                          x.size && (
+                            <option key={i} value={i}>
+                              {x.name} · {money(m.price + x.price)}
+                            </option>
+                          ),
+                      )}
+                    </select>
                   </label>
-                ))}
+                )}
+                {m.extras.some((x) => !x.size) && <h3>Extras per portion</h3>}
+                {m.extras.map(
+                  (x, i) =>
+                    !x.size && (
+                      <label className="extra" key={i}>
+                        <input
+                          type="checkbox"
+                          checked={extras.includes(i)}
+                          onChange={(e) =>
+                            pick(
+                              e.target.checked
+                                ? [...extras, i]
+                                : extras.filter((v) => v !== i),
+                            )
+                          }
+                        />
+                        {x.name}
+                        <b>+{money(x.price)}</b>
+                      </label>
+                    ),
+                )}
                 <Stepper qty={qty} change={set} />
                 <div className="food-line">
                   <span>
@@ -509,6 +544,19 @@ export function Menu({
           <div className="dish-grid">
             {visible.map((m) => (
               <article key={m.id}>
+                {m.has_photo && (
+                  <img
+                    loading="lazy"
+                    style={{
+                      width: "100%",
+                      aspectRatio: "16/10",
+                      objectFit: "cover",
+                      borderRadius: 16,
+                    }}
+                    src={"/api/meal-photo?id=" + m.id + "&v=" + m.revision}
+                    alt={m.name}
+                  />
+                )}
                 {preview?.(m)}
                 <div className="eyebrow">
                   {m.category}
@@ -966,155 +1014,6 @@ export function Orders() {
     </div>
   );
 }
-function Editor({
-  meal,
-  refId,
-  reload,
-}: {
-  meal?: Meal;
-  refId: string;
-  reload: () => void;
-}) {
-  const modal = useRef<HTMLDialogElement>(null);
-  const [extras, change] = useState<Extra[]>(meal?.extras || []);
-  return (
-    <>
-      <button
-        onClick={() => {
-          change(meal?.extras || []);
-          modal.current?.showModal();
-        }}
-      >
-        {meal ? "Edit meal" : "Add a meal"}
-      </button>
-      <dialog
-        ref={modal}
-        className="campaign-modal dish-modal"
-        aria-label="Meal editor"
-      >
-        <div className="modal-head">
-          <h2>{meal ? "Edit meal" : "Add a meal"}</h2>
-          <button aria-label="Close" onClick={() => modal.current?.close()} />
-        </div>
-        <Form
-          submit={async (v) => {
-            await shop("save", {
-              ref: refId,
-              id: meal?.id,
-              revision: meal?.revision,
-              name: v.name,
-              description: v.description,
-              category: v.category,
-              price: Number(v.price),
-              available: !!v.available,
-              extras,
-            });
-            modal.current?.close();
-            reload();
-          }}
-        >
-          <label>
-            Dish name
-            <input
-              name="name"
-              required
-              maxLength={80}
-              defaultValue={meal?.name}
-            />
-          </label>
-          <label>
-            Cuisine or category
-            <input
-              name="category"
-              placeholder="Rice, Yoruba, Grills…"
-              required
-              maxLength={48}
-              defaultValue={meal?.category}
-            />
-          </label>
-          <label>
-            Price (₦)
-            <input
-              name="price"
-              type="number"
-              min={1}
-              max={1000000}
-              required
-              defaultValue={meal?.price}
-            />
-          </label>
-          <label>
-            Description and portion
-            <textarea
-              maxLength={350}
-              name="description"
-              defaultValue={meal?.description}
-            />
-          </label>
-          <label className="extra">
-            <input
-              type="checkbox"
-              name="available"
-              defaultChecked={meal?.available ?? true}
-            />
-            Available to order
-          </label>
-          {extras.map((x, i) => (
-            <div className="edit-extra" key={i}>
-              <input
-                aria-label="Extra name"
-                placeholder="Extra"
-                maxLength={40}
-                required
-                value={x.name}
-                onChange={(e) =>
-                  change(
-                    extras.map((a, j) =>
-                      i === j ? { ...x, name: e.target.value } : a,
-                    ),
-                  )
-                }
-              />
-              <input
-                type="number"
-                aria-label="Extra price in naira"
-                min={1}
-                max={1000000}
-                required
-                placeholder="₦"
-                value={x.price || ""}
-                onChange={(e) =>
-                  change(
-                    extras.map((a, j) =>
-                      i === j ? { ...x, price: Number(e.target.value) } : a,
-                    ),
-                  )
-                }
-              />
-              <button
-                type="button"
-                aria-label="Remove extra"
-                onClick={() => change(extras.filter((_, j) => j !== i))}
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          {extras.length < 8 && (
-            <button
-              type="button"
-              className="dismiss"
-              onClick={() => change([...extras, { name: "", price: 0 }])}
-            >
-              + Add extra
-            </button>
-          )}
-          <button>Save meal</button>
-        </Form>
-      </dialog>
-    </>
-  );
-}
 export function Kitchen({ orders }: { orders: boolean }) {
   const { user } = useContext(Customer);
   const [stores, set] = useState<Store[]>(),
@@ -1141,9 +1040,17 @@ export function Kitchen({ orders }: { orders: boolean }) {
   async function shopStores() {
     try {
       const r = await api<{ stores: Store[] }>("stores");
-      const approved = r.stores.filter((s) => s.approved === 1);
+      const approved = r.stores.filter(
+        (s) => s.approved === 1 || (!orders && s.approved === 0),
+      );
       set(approved);
-      choose(approved[0]?.ref || "");
+      choose(
+        approved.find(
+          (s) => s.ref === new URLSearchParams(location.search).get("store"),
+        )?.ref ||
+          approved[0]?.ref ||
+          "",
+      );
     } catch (e) {
       fail(String(e));
     }
@@ -1152,7 +1059,7 @@ export function Kitchen({ orders }: { orders: boolean }) {
     if (!ref) return;
     let current = true;
     fail("");
-    shop<Management>("manage", { ref })
+    shop<Management>("manage", { ref, menuOnly: !orders })
       .then((r) => {
         if (current) show(r);
       })
@@ -1174,7 +1081,9 @@ export function Kitchen({ orders }: { orders: boolean }) {
       {error && <p role="alert">{error}</p>}
       {stores && !stores.length ? (
         <article>
-          Restaurant approval is required before opening your menu.{" "}
+          {orders
+            ? "Orders open after approval."
+            : "Set up a restaurant to start adding meals."}{" "}
           <a href="/restaurant">Restaurant profile →</a>
         </article>
       ) : (
@@ -1211,20 +1120,8 @@ export function Kitchen({ orders }: { orders: boolean }) {
             </>
           ) : (
             <div key={ref}>
-              <Editor refId={ref} reload={reload} />
-              {data.meals.map((m) => (
-                <article key={m.id + "-" + m.revision}>
-                  <div className="eyebrow">
-                    {m.category} · {m.available ? "Available" : "Sold out"}
-                  </div>
-                  <h2>
-                    {m.name} · {money(m.price)}
-                  </h2>
-                  <p>{m.description}</p>
-                  <Editor meal={m} refId={ref} reload={reload} />
-                </article>
-              ))}
-              <h2>Video links</h2>
+              <MenuManager data={data} store={ref} reload={reload} />
+              <h2 id="links">Video links</h2>
               <p>
                 Choose the exact dish featured in each approved video. Only
                 available dishes show an order button.
@@ -1259,11 +1156,13 @@ export function Kitchen({ orders }: { orders: boolean }) {
                       Featured dish
                       <select name="meal" defaultValue={v.meal || ""}>
                         <option value="">No dish linked</option>
-                        {data.meals.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.name} · {money(m.price)}
-                          </option>
-                        ))}
+                        {data.meals
+                          .filter((m) => !m.archived)
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} · {money(m.price)}
+                            </option>
+                          ))}
                       </select>
                     </label>
                     <button>Save video link</button>

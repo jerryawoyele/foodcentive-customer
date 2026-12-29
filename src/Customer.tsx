@@ -131,6 +131,13 @@ function SocialProfile({ user }: { user: User }) {
   const colors = ["#dfff65", "#d9ccff", "#ffba93", "#8de1cb", "#ffb9cd"];
   return (
     <div className="column social-home">
+      {user.admin && (
+        <a className="manage" href="/restaurant">
+          <Icon name="Register" />
+          <span>Switch to Restaurant</span>
+          <Icon name="Arrow" />
+        </a>
+      )}
       {user.admin ? (
         <a className="manage" href="/admin">
           <Icon name="Dashboard" />

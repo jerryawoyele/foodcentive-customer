@@ -26,6 +26,9 @@ const titles = {
   events: "Activity",
 };
 type Row = {
+  assisted?: boolean;
+  address?: string;
+  meals?: number;
   created_by?: number;
   id: number | string;
   restaurant: string;
@@ -253,6 +256,9 @@ export default function Admin() {
         <div>
           <div className="eyebrow">FoodCentive · Admin</div>
           <h1>Dashboard</h1>
+          <a className="jump-link" href="/restaurant">
+            Switch to Restaurant →
+          </a>
         </div>
         <div className="admin-sync">
           <small>{delayed ? "Reconnecting…" : "Auto-updates every 5s"}</small>
@@ -358,6 +364,10 @@ export default function Admin() {
                 <div>
                   <h3>{r.restaurant}</h3>
                   {r.area} · {r.contact}
+                  <p>
+                    {r.address} · {r.meals || 0} meals
+                  </p>
+                  {r.assisted && <SourceMenu id={r.id} />}
                   <small>
                     {r.email} · {r.phone} · {r.id}
                   </small>
@@ -517,5 +527,41 @@ export default function Admin() {
         )}
       </dialog>
     </div>
+  );
+}
+
+function SourceMenu({ id }: { id: string | number }) {
+  const [error, fail] = useState("");
+  return (
+    <>
+      <button
+        className="dismiss"
+        onClick={async () => {
+          try {
+            const { menu_file } = await api<{ menu_file: string }>("shop", {
+              op: "sourceMenu",
+              ref: id,
+            });
+            const a = document.createElement("a");
+            a.href = menu_file;
+            a.download =
+              "menu-" +
+              id +
+              "." +
+              (menu_file.startsWith("data:application")
+                ? "pdf"
+                : menu_file.startsWith("data:image/png")
+                  ? "png"
+                  : "jpg");
+            a.click();
+          } catch (e) {
+            fail(String(e));
+          }
+        }}
+      >
+        Download menu · Setup help requested
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
 }

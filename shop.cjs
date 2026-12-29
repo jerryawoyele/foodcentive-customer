@@ -6,7 +6,7 @@ const str = (v, max) =>
 const valid = (n, max = 1000000) =>
   Number.isSafeInteger(n) && n > 0 && n <= max;
 const columns =
-  "m.id,m.ref,m.name,m.category,m.description,m.price,m.extras,m.available,m.revision,a.restaurant,a.area";
+  "m.id,m.ref,m.name,m.category,m.description,m.price,m.extras,m.available,m.revision,m.featured,m.archived,(m.photo IS NOT NULL) AS has_photo,a.restaurant,a.area";
 const menu =
   " FROM meals m JOIN owners o ON o.ref=m.ref JOIN applications a ON a.reference=m.ref ";
 const base = "SELECT " + columns + menu;
@@ -31,6 +31,12 @@ async function transaction(work) {
 }
 module.exports = async function shop(d, user, business) {
   const { op, id, ref } = d;
+  if (["onboard", "storefront", "settings", "updateStore"].includes(op))
+    return require("./merchant.cjs").workspace(
+      d,
+      business ? user : null,
+      transaction,
+    );
   if (op === "menu")
     return {
       meals: await many(
@@ -38,11 +44,19 @@ module.exports = async function shop(d, user, business) {
           columns +
           ", ratings.stars, ratings.votes" +
           menu +
-          " LEFT JOIN (SELECT r.ref, round(avg(stars),1)::float AS stars,count(*)::int AS votes FROM restaurant_ratings r JOIN customers u ON u.id=r.buyer WHERE NOT u.suspended GROUP BY r.ref) ratings ON ratings.ref=m.ref WHERE o.approved=1 AND m.available ORDER BY m.category,m.name",
+          " LEFT JOIN (SELECT r.ref, round(avg(stars),1)::float AS stars,count(*)::int AS votes FROM restaurant_ratings r JOIN customers u ON u.id=r.buyer WHERE NOT u.suspended GROUP BY r.ref) ratings ON ratings.ref=m.ref WHERE o.approved=1 AND m.available AND NOT m.archived ORDER BY m.featured DESC,m.category,m.name",
       ),
     };
   if (!user) return bad("Sign in to continue.");
   const uid = user.id;
+  if (op === "overview" && business)
+    return (
+      (await one(
+        "SELECT (SELECT count(*)::int FROM meals WHERE ref=o.ref AND NOT archived) meals,(SELECT count(*)::int FROM meals WHERE ref=o.ref AND NOT archived AND available) available,(SELECT count(*)::int FROM food_orders WHERE ref=o.ref) requests,(SELECT count(*)::int FROM entries e JOIN meals m ON m.id=e.meal WHERE m.ref=o.ref AND NOT m.archived AND e.status='Approved') linked FROM owners o WHERE o.manager=$1 AND o.ref=$2",
+        uid,
+        ref,
+      )) || bad("Select your restaurant.")
+    );
   if (op === "rate") {
     if (!valid(d.stars, 5) || !str(ref, 100))
       return bad("Select one to five stars.");
@@ -59,77 +73,72 @@ module.exports = async function shop(d, user, business) {
       bad("Only diners with an approved receipt can rate this restaurant.")
     );
   }
-  if (["manage", "save", "link", "respond"].includes(op)) {
+  if (
+    ["availability", "mealPhoto", "manage", "save", "link", "respond"].includes(
+      op,
+    )
+  ) {
     if (
       !business ||
       !str(ref, 100) ||
       !(await one(
-        "SELECT ref FROM owners WHERE manager=$1 AND ref=$2 AND approved=1",
+        "SELECT ref FROM owners WHERE manager=$1 AND ref=$2 AND (approved=1 OR (approved=0 AND $3))",
         uid,
         ref,
+        op === "availability" ||
+          op === "mealPhoto" ||
+          op === "manage" ||
+          op === "save",
       ))
     )
       return bad("Choose an approved restaurant you manage.");
+    if (op === "availability") {
+      const ids = d.ids;
+      if (
+        typeof d.available !== "boolean" ||
+        !Array.isArray(ids) ||
+        !ids.length ||
+        ids.length > 100 ||
+        ids.some((n) => !valid(n, 2147483647))
+      )
+        return bad("Select up to 100 meals.");
+      const changed = await many(
+        "UPDATE meals SET available=$1,revision=revision+1 WHERE ref=$2 AND id=ANY($3::int[]) AND NOT archived AND available<>$1 RETURNING id",
+        d.available,
+        ref,
+        ids,
+      );
+      return { count: changed.length };
+    }
+    if (op === "mealPhoto")
+      return (
+        (await one(
+          "SELECT photo FROM meals WHERE ref=$1 AND id=$2",
+          ref,
+          id,
+        )) || bad("No meal.")
+      );
     if (op === "manage")
       return {
-        meals: await many(base + " WHERE m.ref=$1 ORDER BY m.id DESC", ref),
+        meals: await many(
+          base + " WHERE m.ref=$1 ORDER BY m.featured DESC,m.id DESC",
+          ref,
+        ),
         videos: await many(
           "SELECT e.id,e.url,c.title,e.meal FROM entries e JOIN receipts r ON e.code=r.code JOIN campaigns c ON c.id=r.campaign WHERE c.ref=$1 AND e.status='Approved' ORDER BY e.id DESC",
           ref,
         ),
-        orders: await many(
-          "SELECT " +
-            orderFields +
-            " FROM food_orders WHERE ref=$1 ORDER BY id DESC",
-          ref,
-        ),
+        orders: d.menuOnly
+          ? []
+          : await many(
+              "SELECT " +
+                orderFields +
+                " FROM food_orders WHERE ref=$1 ORDER BY id DESC",
+              ref,
+            ),
       };
-    if (op === "save") {
-      const name = str(d.name, 80),
-        category = str(d.category, 48),
-        description = str(d.description, 350);
-      if (
-        !name ||
-        !category ||
-        !valid(d.price) ||
-        typeof d.available !== "boolean" ||
-        !Array.isArray(d.extras) ||
-        d.extras.length > 8 ||
-        d.extras.some((x) => !str(x?.name, 40) || !valid(x.price)) ||
-        new Set(d.extras.map((x) => x.name.trim().toLowerCase())).size !==
-          d.extras.length
-      )
-        return bad(
-          "Enter a dish, category and whole naira prices. Use up to eight unique extras.",
-        );
-      const params = [
-        ref,
-        name,
-        category,
-        description,
-        d.price,
-        JSON.stringify(
-          d.extras.map((x) => ({ name: x.name.trim(), price: x.price })),
-        ),
-        d.available,
-      ];
-      if (id === undefined)
-        return one(
-          "INSERT INTO meals(ref,name,category,description,price,extras,available) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id",
-          ...params,
-        );
-      return (
-        (valid(id, 2147483647) &&
-          valid(d.revision, 2147483647) &&
-          (await one(
-            "UPDATE meals SET name=$2,category=$3,description=$4,price=$5,extras=$6,available=$7,revision=revision+1 WHERE ref=$1 AND id=$8 AND revision=$9 RETURNING id",
-            ...params,
-            id,
-            d.revision,
-          ))) ||
-        bad("Menu changed. Refresh and try again.")
-      );
-    }
+    if (op === "save")
+      return require("./merchant.cjs").workspace(d, user, transaction);
     if (op === "link")
       return (
         (valid(id, 2147483647) &&
@@ -208,7 +217,7 @@ module.exports = async function shop(d, user, business) {
           ? [sample]
           : await query(
               base +
-                " WHERE m.id=$1 AND m.available AND o.approved=1 FOR SHARE OF m,o",
+                " WHERE m.id=$1 AND m.available AND NOT m.archived AND o.approved=1 FOR SHARE OF m,o",
               id,
             );
         if (!meal || meal.revision !== d.revision)
@@ -218,7 +227,11 @@ module.exports = async function shop(d, user, business) {
             "Your bag contains another restaurant’s food. Finish or clear it first.",
           );
         const extras = meal.extras.filter((_, i) => d.extras.includes(i));
-        if (extras.length !== d.extras.length) return bad("Invalid extras.");
+        if (
+          extras.filter((x) => x.size).length > 1 ||
+          extras.length !== d.extras.length
+        )
+          return bad("Invalid extras.");
         const unit = meal.price + extras.reduce((n, x) => n + x.price, 0);
         const line = bag.find(
           (x) =>
@@ -269,7 +282,7 @@ module.exports = async function shop(d, user, business) {
         const meals = test
           ? samples
           : await query(
-              "SELECT m.id,m.revision FROM meals m JOIN owners o ON o.ref=m.ref WHERE m.id=ANY($1::int[]) AND m.available AND o.approved=1 FOR SHARE OF m,o",
+              "SELECT m.id,m.revision FROM meals m JOIN owners o ON o.ref=m.ref WHERE m.id=ANY($1::int[]) AND m.available AND NOT m.archived AND o.approved=1 FOR SHARE OF m,o",
               bag.map((x) => x.id),
             );
         if (

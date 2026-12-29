@@ -1,5 +1,6 @@
 const actions = new Set([
   "artwork",
+  "meal-photo",
   "browse",
   "shop",
   "contact",
@@ -39,7 +40,8 @@ module.exports = async function handler(req, res) {
     .pop();
   if (!actions.has(action)) return send(404, { error: "Unknown action." });
   const publicRead =
-    req.method === "GET" && ["browse", "discover", "artwork"].includes(action);
+    req.method === "GET" &&
+    ["browse", "discover", "artwork", "meal-photo"].includes(action);
   if (!publicRead && req.method !== "POST")
     return send(405, { error: "POST required." });
   if (
@@ -60,6 +62,8 @@ module.exports = async function handler(req, res) {
     return send(503, { error: "The database is not connected yet." });
   }
   try {
+    if (action === "meal-photo")
+      return await require("../merchant.cjs").servePhoto(req, res);
     if (action === "artwork")
       return await require("../server.cjs").serveArtwork(req, res);
     const data = publicRead ? {} : req.body;
@@ -67,7 +71,7 @@ module.exports = async function handler(req, res) {
       return send(400, { error: "Invalid submission." });
     if (
       Buffer.byteLength(JSON.stringify(data)) >
-      (["join", "social"].includes(action) ? 3000000 : 4096)
+      (["join", "social", "shop"].includes(action) ? 3000000 : 4096)
     )
       return send(413, { error: "Submission too large." });
     const result = await require("../server.cjs").customerApi(

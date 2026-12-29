@@ -75,7 +75,7 @@ async function adminApi(user, data, res) {
   const [restaurants, customers, campaigns, videos, events] = await Promise.all(
     [
       many(
-        `SELECT reference AS id,restaurant,area,contact,phone,email,submitted,approved FROM applications JOIN owners ON ref=reference ORDER BY (approved=0) DESC,submitted DESC`,
+        `SELECT reference AS id,restaurant,area,contact,phone,email,submitted,approved,menu_file IS NOT NULL AS assisted,info->>'address' AS address,(SELECT count(*)::int FROM meals WHERE meals.ref=reference AND NOT archived) AS meals FROM applications JOIN owners ON ref=reference ORDER BY (approved=0) DESC,submitted DESC`,
       ),
       many(
         `SELECT id,name,email,suspended,(SELECT count(*)::int FROM entries WHERE customer=u.id) AS submissions,(SELECT count(*)::int FROM likes WHERE customer=u.id) AS likes FROM customers u ORDER BY id DESC`,

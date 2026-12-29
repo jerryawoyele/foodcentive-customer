@@ -105,8 +105,8 @@ function App() {
   const links = restaurant
     ? [
         ["/dashboard", "Dashboard"],
-        ["/restaurant-orders", "Orders"],
         ["/menu", "Menu"],
+        ["/restaurant-orders", "Orders"],
         ["/restaurant-campaigns", "Campaigns"],
         ["/restaurant", "Profile"],
       ]

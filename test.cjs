@@ -586,6 +586,82 @@ server.listen(0, "127.0.0.1", async () => {
       assert.equal((await call("profile")).user.business, false);
       await call("stores", {}, "", 400);
     }
+    await google("admin@gmail.com");
+    assert.equal((await call("profile")).user.business, true);
+    const setup = {
+      menuFile: "data:application/pdf;base64,JVBERi0xLjQK",
+      restaurant: "Studio",
+      area: "Ikeja",
+      contact: "Owner",
+      phone: "08011122233",
+      address: "20 Test St",
+      kind: "Café",
+      hours: Array(7).fill("09:00-17:00"),
+      cuisines: ["Rice"],
+      prep: 20,
+      instructions: "private",
+      meals: [
+        {
+          ...dish,
+          extras: [
+            { size: true, name: "Large", price: 500 },
+            { size: true, name: "XL", price: 1000 },
+          ],
+        },
+      ],
+    };
+    await shopping("onboard", { ...setup, meals: [{}] }, 400);
+    const ref = (await shopping("onboard", setup)).reference;
+    assert.equal(
+      (await shopping("sourceMenu", { ref })).menu_file,
+      setup.menuFile,
+    );
+    const mine = await shopping("manage", { ref });
+    assert.equal(mine.meals.length, 1);
+    assert.equal((await shopping("overview", { ref })).available, 1);
+    assert.equal((await shopping("storefront", { ref })).info, undefined);
+    assert.equal(
+      (await shopping("menu")).meals.some((m) => m.ref === ref),
+      false,
+    );
+    await shopping("updateStore", {
+      ...setup,
+      ref,
+      version: 1,
+      about: "Fresh",
+    });
+    await shopping("updateStore", { ...setup, ref, version: 1 }, 400);
+    assert.equal((await shopping("settings", { ref })).info.about, "Fresh");
+    await decide("restaurants", ref, "approve", 0);
+    assert.equal(
+      (await shopping("storefront", { ref })).info.instructions,
+      undefined,
+    );
+    const myDish = mine.meals[0];
+    await shopping(
+      "add",
+      { id: myDish.id, revision: 1, qty: 1, extras: [0, 1] },
+      400,
+    );
+    assert.equal(
+      (
+        await shopping("availability", {
+          ref,
+          ids: [myDish.id],
+          available: false,
+        })
+      ).count,
+      1,
+    );
+    await shopping("save", { ...myDish, revision: 2, archived: true });
+    assert.equal(
+      (await shopping("menu")).meals.some((m) => m.ref === ref),
+      false,
+    );
+    await google(data.email);
+    await shopping("settings", { ref }, 400);
+    await shopping("sourceMenu", { ref }, 400);
+    await shopping("updateStore", { ...setup, ref, version: 2 }, 400);
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();

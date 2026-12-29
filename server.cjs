@@ -44,6 +44,7 @@ const { adminApi, isAdmin } = require("./admin.cjs");
 
 function business(me) {
   if (!me?.email) return false;
+  if (isAdmin(me)) return true;
   const domain = me.email.split("@")[1] || "";
   return (
     /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) &&
@@ -73,6 +74,8 @@ async function customerApi(route, data, req, res) {
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||message.length<8) return invalid("Check your email and message.")
     return (await one("INSERT INTO support_messages(email,message) SELECT $1,$2 WHERE (SELECT count(*) FROM support_messages WHERE email=$1 AND created>now()-interval '1 hour')<5 RETURNING id",email,message)) || invalid("Please wait before sending more messages.")
   }
+  if(route==="shop" && data.op==="sourceMenu" && isAdmin(me))
+    return await one("SELECT menu_file FROM applications WHERE reference=$1 AND menu_file IS NOT NULL",data.ref)||invalid("No menu attached.");
   if (route === "shop") return require("./shop.cjs")(data, me, business(me));
   function cookie(value, age) {
     res.setHeader(
@@ -709,6 +712,7 @@ const server = createServer(async (req, res) => {
   };
   try {
     if (file.startsWith("api/")) {
+      if(file==="api/meal-photo" && req.method==="GET")return await require("./merchant.cjs").servePhoto(req,res);
       if (file === "api/artwork" && req.method === "GET")
         return await serveArtwork(req, res);
       if (req.method === "GET" && ["api/browse", "api/discover"].includes(file))
@@ -722,7 +726,7 @@ const server = createServer(async (req, res) => {
         body += part;
         if (
           body.length >
-          (["api/join", "api/social"].includes(file) ? 3000000 : 4096)
+          (["api/join", "api/social", "api/shop"].includes(file) ? 3000000 : 4096)
         )
           return reply(413, {});
       }

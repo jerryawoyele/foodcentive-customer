@@ -1321,31 +1321,35 @@ export default function Browse({ discover }: { discover: boolean }) {
   return (
     <div className="directory">
       {store ? (
-        <section className="venue-card">
-          <div>
-            <a className="back-link" href={back}>
-              <Icon name="Back" /> {video ? "Back to video" : "All restaurants"}
-            </a>
-            <h1>{store.restaurant}</h1>
-            <p>
-              <Icon name="Pin" />
-              {store.area}
-              {store.ref.startsWith("sample-") && (
-                <small>Sample restaurant</small>
-              )}
-            </p>
-            <a className="jump-link" href={"/campaigns" + location.search}>
-              Browse campaigns <Icon name="Arrow" />
-            </a>
-          </div>
-          {meals[0] && !meals[0].url ? (
-            <img src={photo(meals[0])} alt={meals[0].title} />
-          ) : (
-            <span className="venue-logo">
-              <Icon name="Register" />
-            </span>
-          )}
-        </section>
+        <>
+          <section className="venue-card">
+            <div>
+              <a className="back-link" href={back}>
+                <Icon name="Back" />{" "}
+                {video ? "Back to video" : "All restaurants"}
+              </a>
+              <h1>{store.restaurant}</h1>
+              <p>
+                <Icon name="Pin" />
+                {store.area}
+                {store.ref.startsWith("sample-") && (
+                  <small>Sample restaurant</small>
+                )}
+              </p>
+              <a className="jump-link" href={"/campaigns" + location.search}>
+                Browse campaigns <Icon name="Arrow" />
+              </a>
+            </div>
+            {meals[0] && !meals[0].url ? (
+              <img src={photo(meals[0])} alt={meals[0].title} />
+            ) : (
+              <span className="venue-logo">
+                <Icon name="Register" />
+              </span>
+            )}
+          </section>
+          <RestaurantInfo key={store.ref} store={store.ref} />
+        </>
       ) : (
         <>
           {controls}
@@ -1438,5 +1442,64 @@ export default function Browse({ discover }: { discover: boolean }) {
         </>
       )}
     </div>
+  );
+}
+
+function RestaurantInfo({ store }: { store: string }) {
+  type Public = {
+    logo?: string;
+    cover?: string;
+    about: string;
+    hours: string[];
+    cuisines: string[];
+    prep: number;
+    address: string;
+  };
+  const [info, set] = useState<Public>();
+  useEffect(() => {
+    if (!store.startsWith("sample-"))
+      api<{ info: Public }>("shop", { op: "storefront", ref: store })
+        .then((r) => set(r.info))
+        .catch(() => {});
+  }, [store]);
+  if (!info?.hours) return null;
+  return (
+    <article style={{ marginBlock: 18 }}>
+      {info.cover && (
+        <img
+          src={info.cover}
+          alt=""
+          style={{
+            width: "100%",
+            height: 200,
+            objectFit: "cover",
+            borderRadius: 16,
+          }}
+        />
+      )}
+      {info.logo && (
+        <img
+          src={info.logo}
+          width="68"
+          height="68"
+          alt="Restaurant logo"
+          style={{ objectFit: "cover", borderRadius: 18 }}
+        />
+      )}
+      <p>{info.about}</p>
+      <b>
+        {info.cuisines.join(" · ")} · {info.prep} min prep
+      </b>
+      <p>{info.address}</p>
+      <details>
+        <summary>Opening hours</summary>
+        {info.hours.map((h, i) => (
+          <p key={i}>
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} ·{" "}
+            {h || "Closed"}
+          </p>
+        ))}
+      </details>
+    </article>
   );
 }
