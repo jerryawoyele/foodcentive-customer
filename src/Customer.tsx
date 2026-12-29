@@ -115,7 +115,7 @@ function SocialProfile({ user }: { user: User }) {
         ? "Campaigns"
         : new URLSearchParams(location.search).has("liked") ||
             new URLSearchParams(location.search).has("saved")
-          ? "Save"
+          ? "Saved"
           : "Videos",
     ),
     [color, paint] = useState(user.color);
@@ -189,7 +189,7 @@ function SocialProfile({ user }: { user: User }) {
               new Set([...joins.map((j) => j.campaign), ...(user.owned || [])])
                 .size,
             ],
-            ["Save", user.likes.length],
+            ["Saved", user.likes.length],
           ].map(([name, total]) => (
             <button
               key={name}
@@ -213,7 +213,7 @@ function SocialProfile({ user }: { user: User }) {
             <a href="/campaigns">Explore campaigns →</a>
           </article>
         ))}
-      {tab === "Save" &&
+      {tab === "Saved" &&
         (user.likes.length ? (
           <>
             <h2>Saved Videos</h2>

@@ -224,7 +224,9 @@ function CampaignCards({
             href={"/campaigns/" + c.id + suffix}
           >
             {c.has_artwork ? (
-              <img alt="" loading="lazy" src={"/api/artwork?id=" + c.id} />
+              <span className="tile-icon tile-art">
+                <img alt="" loading="lazy" src={"/api/artwork?id=" + c.id} />
+              </span>
             ) : (
               <span className="tile-icon">
                 <Icon name={c.ref ? "Register" : "Campaigns"} />

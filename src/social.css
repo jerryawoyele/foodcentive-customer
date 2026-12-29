@@ -575,20 +575,22 @@ dialog.watch-dialog {
   margin: 0;
 }
 @media (max-width: 600px) {
-  .campaign-board .campaign-tile:has(> img) {
+  :is(.campaign-board, .campaign-placeholders) .campaign-tile {
     display: grid;
     grid-template-columns: 1fr;
     gap: 15px;
     padding: 14px;
   }
-  .campaign-board .campaign-tile > img {
+  :is(.campaign-board, .campaign-placeholders) .campaign-tile > .tile-icon {
     width: 100%;
-    height: auto;
-    aspect-ratio: auto;
-    object-fit: contain;
+    min-width: 0;
+    aspect-ratio: 4 / 5;
     max-height: 48vh;
     max-height: 48svh;
     border-radius: 14px;
+  }
+  .campaign-board .tile-art img {
+    object-fit: contain;
     background: #faf7ed;
   }
   .campaign-columns .artwork img {

@@ -32,7 +32,7 @@ function Pills({ count }: { count: number }) {
 }
 function Tiles({ count = 4 }: { count?: number }) {
   return (
-    <div className="campaign-list">
+    <div className="campaign-list campaign-placeholders">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="campaign-tile">
           <Bar shape="tile-icon" />
@@ -90,7 +90,7 @@ function ProfileShell() {
         <Bar shape="name" />
         <Bar shape="short" />
         <div className="counts">
-          {["Videos", "Campaigns", "Save"].map((i) => (
+          {["Videos", "Campaigns", "Saved"].map((i) => (
             <div className="sk-count" key={i}>
               <Bar />
               <small>{i}</small>
