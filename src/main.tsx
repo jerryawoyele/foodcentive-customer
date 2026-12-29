@@ -89,6 +89,59 @@ const campaignPath = /^\/campaigns\/(\d+)\/?$/;
 const internalPage = (path: string) =>
   customerPages.has(path) || campaignPath.test(path);
 const pageKey = () => location.pathname + location.search + location.hash;
+function Features() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: Event) {
+      if (e.target instanceof Node && !box.current?.contains(e.target))
+        setOpen(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setOpen(false);
+        box.current?.querySelector("button")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="feature-tools" ref={box}>
+      <button
+        aria-label="Features"
+        title="Features"
+        aria-expanded={open}
+        aria-controls={open ? "feature-list" : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="Features" />
+      </button>
+      {open && (
+        <div id="feature-list">
+          <strong>Features</strong>
+          {[
+            ["/trending", "Trending", "Reviews"],
+            ["/discover", "Discover", "Discover food"],
+            ["/complaints", "Complaints", "Complaints"],
+          ].map(([href, icon, label]) => (
+            <a key={href} href={href} onClick={() => setOpen(false)}>
+              <Icon name={icon} />
+              {label}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 function App() {
   const [page, setPage] = useState(pageKey);
   const detail = campaignPath.exec(location.pathname);
@@ -118,7 +171,7 @@ function App() {
         ["/", "Home"],
         ["/orders", "Order"],
         ["/wallet", "Wallet"],
-        ["/complaints", "Complaints"],
+        ["/campaigns", "Campaigns"],
         ["/profile", "Profiles"],
       ];
 
@@ -268,13 +321,7 @@ function App() {
         <Area />
         {!restaurant && (
           <>
-            <a
-              className="wallet-shortcut"
-              href="/wallet"
-              aria-label="Open wallet"
-            >
-              <Icon name="Wallet" />
-            </a>
+            <Features key={page} />
             <BagButton />
           </>
         )}
@@ -287,12 +334,7 @@ function App() {
                 url ===
                 (["/checkout", "/bag"].includes(route)
                   ? "/orders"
-                  : [
-                        "/trending",
-                        "/index.html",
-                        "/discover",
-                        "/campaigns",
-                      ].includes(route)
+                  : ["/trending", "/index.html", "/discover"].includes(route)
                     ? "/"
                     : route)
                   ? "page"

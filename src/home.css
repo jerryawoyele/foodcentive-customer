@@ -1,4 +1,4 @@
-header .wallet-shortcut {
+header .feature-tools {
   display: grid;
   place-items: center;
   width: 42px;
@@ -9,7 +9,8 @@ header .wallet-shortcut {
   border-radius: 50%;
   box-shadow: var(--soft-shadow);
 }
-header .wallet-shortcut:hover {
+header .feature-tools:has(button[aria-expanded="true"]),
+header .feature-tools:hover {
   background: var(--lav);
 }
 .fc-home {
@@ -213,19 +214,19 @@ header .wallet-shortcut:hover {
   color: #ede6f2;
 }
 @media (max-width: 760px) {
-  header:has(.wallet-shortcut) {
+  header:has(.feature-tools) {
     gap: 6px;
     width: 94%;
   }
-  header .wallet-shortcut {
+  header .feature-tools {
     width: 36px;
     height: 36px;
   }
-  header:has(.wallet-shortcut) .area-pill {
+  header:has(.feature-tools) .area-pill {
     padding-inline: 8px;
     gap: 4px;
   }
-  header:has(.wallet-shortcut) .area-pill span {
+  header:has(.feature-tools) .area-pill span {
     white-space: nowrap;
   }
   .fc-home {
@@ -283,11 +284,11 @@ header .wallet-shortcut:hover {
   }
 }
 @media (max-width: 370px) {
-  header:has(.wallet-shortcut) .brand {
+  header:has(.feature-tools) .brand {
     font-size: 18px;
     gap: 4px;
   }
-  header:has(.wallet-shortcut) .area-pill {
+  header:has(.feature-tools) .area-pill {
     font-size: 11px;
     padding-inline: 5px;
   }
@@ -429,4 +430,73 @@ main button.complete-onboarding {
   border-radius: 28px;
   margin: 12px 0;
   text-decoration: none;
+}
+
+header .feature-tools {
+  position: relative;
+}
+.feature-tools > button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--ink);
+}
+#feature-list {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(230px, 70vw);
+  padding: 8px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 12px 36px #25172d24;
+  z-index: 10;
+  text-align: left;
+}
+#feature-list strong {
+  display: block;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #685970;
+}
+#feature-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  min-height: 46px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 13px;
+}
+#feature-list a:hover,
+#feature-list a:focus-visible {
+  background: var(--lav);
+}
+#feature-list svg {
+  width: 20px;
+  height: 20px;
+}
+main summary.hours-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+main summary.hours-toggle:after {
+  content: none;
+}
+details[open] > summary.hours-toggle svg {
+  transform: rotate(180deg);
 }

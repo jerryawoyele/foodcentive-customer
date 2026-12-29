@@ -1435,7 +1435,9 @@ function RestaurantInfo({ store }: { store: string }) {
       </b>
       <p>{info.address}</p>
       <details>
-        <summary>Opening hours</summary>
+        <summary className="hours-toggle">
+          Opening hours <Icon name="Down" />
+        </summary>
         {info.hours.map((h, i) => (
           <p key={i}>
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} ·{" "}

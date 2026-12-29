@@ -152,6 +152,7 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Features: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17.5 14v7M14 17.5h7",
     Home: "M3 10 12 3l9 7v11h-6v-7H9v7H3Z",
     Order: "M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4",
     Wallet:

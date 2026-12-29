@@ -86,7 +86,9 @@ function Preview({ p }: { p: Draft }) {
         {p.address && <span>{p.address}</span>}
         {p.hours && (
           <details>
-            <summary>Opening hours</summary>
+            <summary className="hours-toggle">
+              Opening hours <Icon name="Down" />
+            </summary>
             {days.map((day, i) => (
               <div key={day} className="mc-row">
                 {day}
