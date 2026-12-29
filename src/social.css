@@ -593,9 +593,8 @@ dialog.watch-dialog {
     object-fit: contain;
     background: #faf7ed;
   }
-  .campaign-columns .artwork img {
+  .campaign-poster {
     max-height: none;
-    aspect-ratio: auto;
   }
 }
 

@@ -209,6 +209,7 @@ function Layout({ kind }: { kind: Page }) {
           <div className="campaign-columns">
             <article>
               <h2>Brief and reward terms</h2>
+              <div className="campaign-poster" aria-hidden="true" />
               <Lines />
             </article>
             <Panel form />

@@ -276,10 +276,23 @@ main .choice button[aria-checked="true"] {
   display: block;
   font-size: 13px;
 }
-.brief-card .artwork img {
-  background: #f6f4fa;
+.campaign-poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
   max-height: 46vh;
   max-height: 46svh;
+  margin: 12px 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ebe7e3;
+}
+.campaign-poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .brief-card .creator {
   background: var(--lav);

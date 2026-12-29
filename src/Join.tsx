@@ -389,6 +389,14 @@ function CampaignPage({
       <div className="campaign-columns">
         <article className="brief-card">
           <h2>Brief and reward terms</h2>
+          {c.has_artwork && (
+            <div className="campaign-poster">
+              <img
+                alt={c.title + " campaign artwork"}
+                src={"/api/artwork?id=" + c.id}
+              />
+            </div>
+          )}
           <p>{c.terms}</p>
           {c.ref &&
             proof?.decision === "Approved" &&
@@ -436,16 +444,6 @@ function CampaignPage({
             any are missing, <a href="/contact">ask for confirmation</a> before
             spending. FoodCentive does not issue automatic payouts.
           </p>
-          {c.has_artwork && (
-            <div className="artwork">
-              {" "}
-              <img
-                loading="lazy"
-                alt={c.title + " campaign artwork"}
-                src={"/api/artwork?id=" + c.id}
-              />
-            </div>
-          )}
           {c.asset && (
             <p>
               <a href={c.asset} target="_blank" rel="noreferrer">
