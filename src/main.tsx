@@ -20,6 +20,8 @@ import "./interface.css";
 import "./refresh.css";
 import "./social.css";
 import "./shop.css";
+import "./home.css";
+import { Wallet, Complaints } from "./Info";
 const Register = lazy(() => import("./Register"));
 window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") document.body.classList.add("keyboard");
@@ -69,6 +71,8 @@ document.addEventListener(
 const customerPages = new Set([
   "/",
   "/index.html",
+  "/wallet",
+  "/complaints",
   "/orders",
   "/bag",
   "/sign-in",
@@ -111,11 +115,11 @@ function App() {
         ["/restaurant", "Profile"],
       ]
     : [
-        ["/", "Trending"],
-        ["/discover", "Discover"],
-        ["/orders", "Orders"],
-        ["/campaigns", "Campaigns"],
-        ["/profile", "Profile"],
+        ["/", "Home"],
+        ["/orders", "Order"],
+        ["/wallet", "Wallet"],
+        ["/complaints", "Complaints"],
+        ["/profile", "Profiles"],
       ];
 
   useEffect(() => {
@@ -262,7 +266,18 @@ function App() {
           FoodCentive
         </a>
         <Area />
-        {!restaurant && <BagButton />}
+        {!restaurant && (
+          <>
+            <a
+              className="wallet-shortcut"
+              href="/wallet"
+              aria-label="Open wallet"
+            >
+              <Icon name="Wallet" />
+            </a>
+            <BagButton />
+          </>
+        )}
         <nav aria-label={restaurant ? "Restaurant" : "Customer"}>
           {links.map(([url, label]) => (
             <a
@@ -270,9 +285,14 @@ function App() {
               href={url}
               aria-current={
                 url ===
-                (route === "/checkout"
+                (["/checkout", "/bag"].includes(route)
                   ? "/orders"
-                  : route === "/trending" || route === "/index.html"
+                  : [
+                        "/trending",
+                        "/index.html",
+                        "/discover",
+                        "/campaigns",
+                      ].includes(route)
                     ? "/"
                     : route)
                   ? "page"
@@ -322,7 +342,11 @@ function App() {
             )
           }
         >
-          {route === "/checkout" ? (
+          {route === "/wallet" ? (
+            <Wallet />
+          ) : route === "/complaints" ? (
+            <Complaints />
+          ) : route === "/checkout" ? (
             <Checkout />
           ) : route === "/orders" || route === "/bag" ? (
             <FoodProvider>

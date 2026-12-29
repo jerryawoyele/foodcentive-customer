@@ -1,0 +1,312 @@
+header .wallet-shortcut {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  box-shadow: var(--soft-shadow);
+}
+header .wallet-shortcut:hover {
+  background: var(--lav);
+}
+.fc-home {
+  width: min(100%, 1260px);
+  margin: 0 auto;
+  padding: 4px 0 72px;
+  min-width: 0;
+}
+.fc-line,
+.fc-line a,
+.fc-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fc-line h2,
+.fc-line h1 {
+  margin: 0;
+  font: normal clamp(28px, 3vw, 40px)/1.14 Georgia;
+  letter-spacing: -0.055em;
+}
+.fc-line a {
+  font-size: 14px;
+  gap: 5px;
+  text-decoration: none;
+  min-height: 44px;
+}
+.fc-line a:hover {
+  text-decoration: underline;
+}
+.fc-line a svg {
+  width: 17px;
+}
+.fc-tools .search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.fc-tools .search input {
+  height: 50px;
+  width: 100%;
+  font: inherit;
+  background: white;
+  border: 1px solid var(--line);
+  padding: 0 12px 0 46px;
+  margin: 0;
+}
+.fc-tools a {
+  background: var(--lav);
+  padding: 0 18px;
+  border-radius: 28px;
+  min-height: 48px;
+}
+.fc-stories {
+  margin: 20px 0 24px;
+}
+.fc-stories .clip-grid {
+  display: flex;
+  gap: clamp(9px, 1vw, 16px);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  padding: 10px 0;
+  scrollbar-color: #cfc4dc transparent;
+}
+.fc-stories .clip-grid > div {
+  flex: 0 0 clamp(110px, 15.5%, 196px);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.fc-stories .clip-frame {
+  aspect-ratio: 9/16;
+  border-radius: 18px;
+}
+.fc-stories button.clip-card {
+  font-size: 14px;
+  gap: 3px;
+}
+.fc-stories .clip-card strong {
+  margin-top: 5px;
+  -webkit-line-clamp: 2;
+}
+.fc-stories .clip-card small {
+  display: none;
+}
+.fc-stories .clip-card .clip-price {
+  font-size: 12px;
+}
+.fc-browse {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  flex-wrap: wrap;
+}
+.fc-switch {
+  padding: 4px;
+  background: #eae6df;
+  border-radius: 28px;
+  gap: 2px;
+}
+.fc-switch button {
+  font: 600 14px system-ui;
+  min-height: 42px;
+  color: var(--ink);
+  border: 0;
+  padding: 0 20px;
+  background: none;
+  margin: 0;
+  width: auto;
+}
+.fc-switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.fc-home .chips,
+.fc-account .chips {
+  margin: 14px 0;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 8px;
+  padding: 2px;
+  scrollbar-width: none;
+}
+.fc-home .chips button,
+.fc-account .chips button {
+  width: auto;
+  flex: none;
+  margin: 0;
+  background: white;
+  border: 1px solid var(--line);
+  min-height: 42px;
+  padding: 9px 19px;
+}
+.fc-home .chips button[aria-pressed="true"],
+.fc-account .chips button[aria-pressed="true"] {
+  background: var(--lime);
+  color: var(--ink);
+}
+.fc-home .shop-menu {
+  margin: 0;
+}
+.fc-home .dish-grid article {
+  padding: 14px;
+  gap: 2px;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.fc-home .dish-grid article > img,
+.fc-photo {
+  display: block;
+  object-fit: cover;
+  width: 100%;
+  aspect-ratio: 16/10;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+.fc-home .dish-grid h3 {
+  margin: 6px 0;
+}
+.fc-home .dish-grid p {
+  margin: 8px 0;
+}
+.fc-home .shops a {
+  overflow: hidden;
+}
+.fc-home .shops img {
+  width: 68px;
+  height: 68px;
+  object-fit: cover;
+  border-radius: 15px;
+}
+.fc-account {
+  padding: 12px 0 90px;
+}
+.fc-wallet {
+  background:
+    radial-gradient(circle at 98% 0%, #dfff65 0 11%, transparent 11.2%),
+    radial-gradient(circle at 96% -5%, #694888 0 26%, transparent 26.2%),
+    var(--ink);
+  border-radius: 28px;
+  padding: clamp(22px, 4vw, 40px);
+  color: white;
+}
+.fc-wallet svg {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--lime);
+  width: 32px;
+  height: 32px;
+}
+.fc-wallet h2 {
+  margin: 18px 0;
+  color: white;
+}
+.fc-wallet p {
+  max-width: 440px;
+  margin: 0;
+  color: #ede6f2;
+}
+@media (max-width: 760px) {
+  header:has(.wallet-shortcut) {
+    gap: 6px;
+    width: 94%;
+  }
+  header .wallet-shortcut {
+    width: 36px;
+    height: 36px;
+  }
+  header:has(.wallet-shortcut) .area-pill {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  header:has(.wallet-shortcut) .area-pill span {
+    white-space: nowrap;
+  }
+  .fc-home {
+    padding-inline: 6px;
+  }
+  .fc-tools a {
+    font-size: 12px;
+    padding-inline: 10px;
+    min-height: 44px;
+  }
+  .fc-tools .search input {
+    font-size: 14px;
+    height: 46px;
+    padding-left: 37px;
+  }
+  .fc-tools .search svg {
+    left: 12px;
+    width: 18px;
+  }
+  .fc-stories {
+    margin: 12px 0 10px;
+  }
+  .fc-stories .clip-grid {
+    scrollbar-width: none;
+  }
+  .fc-stories .clip-grid > div {
+    flex-basis: 31%;
+  }
+  .fc-stories .clip-frame {
+    border-radius: 14px;
+  }
+  .fc-stories .clip-card strong {
+    font-size: 13px;
+  }
+  .fc-stories .clip-card .clip-price {
+    font-size: 11px;
+  }
+  .fc-browse {
+    padding-top: 14px;
+    gap: 5px;
+  }
+  .fc-switch button {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .fc-browse .choice > button {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .fc-home .chips button {
+    padding-inline: 16px;
+  }
+  .fc-home .dish-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+}
+@media (max-width: 370px) {
+  header:has(.wallet-shortcut) .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  header:has(.wallet-shortcut) .area-pill {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .fc-switch button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .fc-tools a svg {
+    display: none;
+  }
+}
+
+@media (max-width:760px) {
+  header nav[aria-label="Customer"] a[aria-current="page"] {
+    background: transparent;
+    color: var(--ink);
+  }
+  header nav[aria-label="Customer"] a[aria-current="page"] svg {
+    color: var(--ink);
+    background: var(--lime);
+  }
+}

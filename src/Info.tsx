@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Customer } from "./Customer";
+import { useContext, useEffect, useState } from "react";
 import { api, Form, Icon } from "./ui";
 const titles: Record<string, string> = {
   "/about": "About FoodCentive",
@@ -136,10 +137,10 @@ export function Info({ route }: { route: string }) {
             </p>
             <h2>Your account</h2>
             <p>
-              We store account details, preferences, saved videos, order history and
-              campaign activity. We use Google for Google sign-in and Resend for
-              email codes. Cloudflare and Vercel serve the app and Neon hosts
-              the database.
+              We store account details, preferences, saved videos, order history
+              and campaign activity. We use Google for Google sign-in and Resend
+              for email codes. Cloudflare and Vercel serve the app and Neon
+              hosts the database.
             </p>
             <h2>What others see</h2>
             <p>
@@ -229,5 +230,167 @@ export function Inbox() {
                 </article>
               )))}
     </details>
+  );
+}
+
+export function Wallet() {
+  const { user } = useContext(Customer);
+  return (
+    <div className="column fc-account">
+      <h1>Wallet</h1>
+      <section className="fc-wallet">
+        <Icon name="Wallet" />
+        <small>FoodCentive · NGN</small>
+        <h2>Funding coming soon</h2>
+        <p>
+          Deposits and payments are currently unavailable. No transfer is
+          required to use FoodCentive.
+        </p>
+      </section>
+      <article>
+        <h2>Activity</h2>
+        <p>
+          {user
+            ? "When payments go live, your wallet transactions will appear here."
+            : "Sign in to access your account and campaign activity."}
+        </p>
+        <a
+          className="jump-link"
+          href={user ? "/profile#campaigns" : "/profile"}
+        >
+          {user ? "My campaigns" : "Sign in"} →
+        </a>
+      </article>
+      <a href="/payments">Payments & refunds</a>
+    </div>
+  );
+}
+type Ticket = { id: number; created: string; message: string };
+export function Complaints() {
+  const { user } = useContext(Customer);
+  const [topic, pick] = useState("Order"),
+    [sent, done] = useState<number>(),
+    [history, set] = useState<Ticket[]>(),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    if (user)
+      api<{ tickets: Ticket[] }>("contact", { op: "complaints" })
+        .then((r) => {
+          if (active) set(r.tickets);
+        })
+        .catch(() => {
+          if (active) fail(true);
+        });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, sent]);
+  return (
+    <div className="column fc-account">
+      <h1>Complaints</h1>
+      <article>
+        {sent ? (
+          <div role="status">
+            <h2>Complaint #{sent} received</h2>
+            <p>
+              Keep this reference for follow-up. The team can reply by email.
+            </p>
+            <button onClick={() => done(undefined)}>
+              Report another issue
+            </button>
+          </div>
+        ) : (
+          <>
+            <h2>What happened?</h2>
+            <div className="chips">
+              {[
+                "Order",
+                "Restaurant",
+                "Wallet",
+                "Campaign",
+                "Account",
+                "Other",
+              ].map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={t === topic}
+                  onClick={() => pick(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <Form
+              submit={async (v) =>
+                done(
+                  (
+                    await api<{ id: number }>("contact", {
+                      ...v,
+                      op: "complain",
+                      topic,
+                    })
+                  ).id,
+                )
+              }
+            >
+              {user ? (
+                <p>Reply to {user.email}</p>
+              ) : (
+                <label>
+                  Reply email
+                  <input
+                    type="email"
+                    name="email"
+                    required
+                    autoComplete="email"
+                    maxLength={160}
+                  />
+                </label>
+              )}
+              <label>
+                Details
+                <textarea
+                  required
+                  minLength={8}
+                  name="message"
+                  maxLength={900}
+                  placeholder={
+                    topic === "Order"
+                      ? "Include the order number and describe the issue."
+                      : "Tell us what went wrong."
+                  }
+                />
+              </label>
+              <small>
+                Leave out card details, passwords and sign-in codes.
+              </small>
+              <button>Submit complaint</button>
+            </Form>
+          </>
+        )}
+      </article>
+      {user && (
+        <>
+          <h2>Recent complaints</h2>
+          {error ? (
+            <p role="alert">Couldn't load your history.</p>
+          ) : !history ? (
+            <p>Loading…</p>
+          ) : history.length ? (
+            history.map((t) => (
+              <article key={t.id}>
+                <b>
+                  #{t.id} · {new Date(t.created).toLocaleDateString("en-NG")}
+                </b>
+                <p>{t.message}</p>
+              </article>
+            ))
+          ) : (
+            <p>No complaints yet.</p>
+          )}
+        </>
+      )}
+    </div>
   );
 }

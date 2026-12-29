@@ -152,6 +152,13 @@ export function CopyCode({ value }: { value: string }) {
 }
 export function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
+    Home: "M3 10 12 3l9 7v11h-6v-7H9v7H3Z",
+    Order: "M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4",
+    Wallet:
+      "M20 7H5a2 2 0 0 1 0-4h12v4M3 5v14a2 2 0 0 0 2 2h15V7M21 11h-5a3 3 0 0 0 0 6h5zM16 14h.1",
+    Complaints:
+      "M21 14a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM12 7v4m0 3h.01",
+    Profiles: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0Z",
     Menu: "M4 4h16v16H4zM8 9h8M8 14h6",
     Orders: "M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4",
     Refresh: "M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4",

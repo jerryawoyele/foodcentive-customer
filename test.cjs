@@ -588,6 +588,25 @@ server.listen(0, "127.0.0.1", async () => {
     }
     await google("admin@gmail.com");
     assert.equal((await call("profile")).user.business, true);
+    const complaint = await call("contact", {
+      op: "complain",
+      topic: "Order",
+      message: "Missing item in my order",
+    });
+    assert.equal(
+      (await call("contact", { op: "complaints" })).tickets[0].id,
+      complaint.id,
+    );
+    assert.equal(
+      (await call("contact", { inbox: true })).messages[0].id,
+      complaint.id,
+    );
+    await call(
+      "contact",
+      { op: "complain", topic: "Wallet", message: "" },
+      "",
+      400,
+    );
     const setup = {
       menuFile: "data:application/pdf;base64,JVBERi0xLjQK",
       restaurant: "Studio",
@@ -662,6 +681,10 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("settings", { ref }, 400);
     await shopping("sourceMenu", { ref }, 400);
     await shopping("updateStore", { ...setup, ref, version: 2 }, 400);
+    assert.equal(
+      (await call("contact", { op: "complaints" })).tickets.length,
+      0,
+    );
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();

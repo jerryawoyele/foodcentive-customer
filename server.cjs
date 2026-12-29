@@ -66,6 +66,15 @@ async function customerApi(route, data, req, res) {
           Date.now(),
         );
   if(route==="contact"){
+    if(data.op==="complaints"){
+      if(!me)return invalid("Sign in to view your complaints.")
+      return {tickets:await many("SELECT id,message,created FROM support_messages WHERE customer_id=$1 ORDER BY id DESC LIMIT 30",me.id)}
+    }
+    if(data.op==="complain"){
+      const email=me?.email||clean(data.email,160).toLowerCase(),message=clean(data.message,900)
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||message.length<8||!["Order","Restaurant","Wallet","Campaign","Account","Other"].includes(data.topic))return invalid("Choose a topic, enter a valid email and explain what happened.")
+      return await one("INSERT INTO support_messages(email,message,customer_id) SELECT $1,$2,$3 WHERE (SELECT count(*) FROM support_messages WHERE email=$1 AND created>now()-interval '1 hour')<5 RETURNING id",email,"Complaint · "+data.topic+" — "+message,me?.id||null)||invalid("Please wait before submitting again.")
+    }
     if(data.inbox){
       if(!isAdmin(me)){res.statusCode=403;return invalid("Administrator access required.")}
       return {messages:await many("SELECT id,email,message,created FROM support_messages ORDER BY id DESC LIMIT 100")}
@@ -753,7 +762,7 @@ const server = createServer(async (req, res) => {
       /^campaigns\/\d+\/?$/.test(file) ||
       [
         "index.html",
-        "orders","checkout","bag","sign-in","terms","privacy","payments","contact","about",
+        "wallet","complaints","orders","checkout","bag","sign-in","terms","privacy","payments","contact","about",
         "menu",
         "restaurant-orders",
         "discover",

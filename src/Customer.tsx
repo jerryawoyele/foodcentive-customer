@@ -230,7 +230,7 @@ function SocialProfile({ user }: { user: User }) {
           <article>
             <h2>Saved Videos</h2>
             <p>Open a video, expand its details and tap the bookmark.</p>
-            <a href="/">Explore Trending →</a>
+            <a href="/trending">Explore Trending →</a>
           </article>
         ))}
       {tab === "Campaigns" && <ProfileCampaigns />}

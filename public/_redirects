@@ -7,6 +7,8 @@
 /payments / 200
 /checkout / 200
 /orders / 200
+/wallet / 200
+/complaints / 200
 /menu / 200
 /restaurant-orders / 200
 /admin / 200

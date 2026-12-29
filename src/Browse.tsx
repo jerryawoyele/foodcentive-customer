@@ -206,7 +206,9 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
                       : "liked"
                     : location.pathname === "/discover"
                       ? "discover"
-                      : "trending")
+                      : location.pathname === "/trending"
+                        ? "trending"
+                        : "home")
                 }
               >
                 View restaurant ↗
@@ -1212,6 +1214,13 @@ export default function Browse({ discover }: { discover: boolean }) {
       </div>
     </>
   );
+  if (
+    !discover &&
+    location.pathname !== "/trending" &&
+    !query.has("story") &&
+    !query.has("liked")
+  )
+    return <Home catalog={catalog} failed={failed} />;
   if (failed)
     return (
       <p role="alert">
@@ -1253,13 +1262,20 @@ export default function Browse({ discover }: { discover: boolean }) {
   ];
   if (!discover && !query.has("story"))
     return (
-      <VideoGrid
-        items={
-          query.has("liked")
-            ? stories.filter((s) => user?.likes.includes(key(s)))
-            : stories
-        }
-      />
+      <>
+        {" "}
+        <div className="fc-line">
+          <h1>Trending</h1>
+          <a href="/">← Home</a>
+        </div>
+        <VideoGrid
+          items={
+            query.has("liked")
+              ? stories.filter((s) => user?.likes.includes(key(s)))
+              : stories
+          }
+        />
+      </>
     );
   if (!discover)
     return (
@@ -1282,7 +1298,9 @@ export default function Browse({ discover }: { discover: boolean }) {
         ? "/profile?saved"
         : source === "discover"
           ? "/discover"
-          : "/";
+          : source === "trending"
+            ? "/trending"
+            : "/";
   const back = video
     ? origin +
       (origin.includes("?") ? "&" : "?") +
@@ -1501,5 +1519,176 @@ function RestaurantInfo({ store }: { store: string }) {
         ))}
       </details>
     </article>
+  );
+}
+
+function Home({ catalog, failed }: { catalog?: Catalog; failed: boolean }) {
+  const { meals } = useContext(Food);
+  const [search, find] = useState(""),
+    [category, choose] = useState(""),
+    [byStore, toggle] = useState(false),
+    [sort, order] = useState("");
+  const query = search.trim().toLowerCase();
+  const categories = [...new Set((meals || []).map((m) => m.category))];
+  const matching = menuSelection(meals, { search, category, sort }) || [];
+  const stores = [...(catalog?.restaurants || []), ...samples].filter(
+    (s) =>
+      (!category &&
+        [s.restaurant, s.area].join(" ").toLowerCase().includes(query)) ||
+      matching.some((m) => m.ref === s.ref),
+  );
+  const found = new Set(menuSelection(meals, { search })?.map((m) => m.id));
+  const stories = [...(catalog?.stories || []), ...samples].filter(
+    (s) =>
+      [s.title, s.area, s.restaurant].join(" ").toLowerCase().includes(query) ||
+      (!!s.meal && found.has(s.meal)),
+  );
+  function reset() {
+    choose("");
+    find("");
+  }
+  return (
+    <div className="fc-home">
+      <div className="fc-line fc-tools">
+        <div className="search">
+          <Icon name="Search" />
+          <input
+            type="search"
+            aria-label="Search meals, restaurants or areas"
+            placeholder="Search food or area"
+            value={search}
+            onChange={(e) => find(e.target.value)}
+          />
+        </div>
+        <a href="/campaigns">
+          <Icon name="Campaigns" />
+          Campaigns
+        </a>
+      </div>
+      <section aria-label="Stories" className="fc-stories">
+        <div className="fc-line">
+          <h2>Stories</h2>
+          <a href="/trending">
+            See more <Icon name="Arrow" />
+          </a>
+        </div>
+        {!catalog && !failed ? (
+          <div className="clip-grid" role="status" aria-label="Loading stories">
+            {Array.from({ length: 6 }, (_, i) => (
+              <ClipPlaceholder key={i} />
+            ))}
+          </div>
+        ) : stories.length ? (
+          <VideoGrid items={stories.slice(0, 12)} />
+        ) : (
+          <p>
+            No matching stories. <a href="/trending">View all videos</a>
+          </p>
+        )}
+        {failed && (
+          <p role="alert">
+            Only sample stories are available. <a href="/">Retry</a>
+          </p>
+        )}
+      </section>
+      <div className="fc-line fc-browse">
+        <div className="fc-switch" role="group" aria-label="Browse by">
+          {["Category", "Restaurant"].map((v, i) => (
+            <button
+              key={v}
+              aria-pressed={byStore === !!i}
+              onClick={() => toggle(!!i)}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+        {!byStore && (
+          <Choice
+            label="Sort meals"
+            value={sort}
+            choose={order}
+            options={[
+              ["", "Trending"],
+              ["price", "Lowest price"],
+              ["name", "A–Z"],
+            ]}
+          />
+        )}
+      </div>
+      <div className="chips">
+        {["", ...categories].map((c) => (
+          <button
+            key={c}
+            aria-pressed={category === c}
+            onClick={() => choose(c)}
+          >
+            {c || "All"}
+          </button>
+        ))}
+      </div>
+      {byStore ? (
+        <div className="shops">
+          {stores.map((s) => {
+            const items = matching.filter((m) => m.ref === s.ref);
+            const item = items.find((m) => m.has_photo);
+            return (
+              <a key={s.ref} href={storeLink(s)}>
+                {s.ref.startsWith("sample-") ? (
+                  <img
+                    src={images["../dish" + s.ref.slice(7) + ".jpg"]}
+                    loading="lazy"
+                    alt=""
+                  />
+                ) : item ? (
+                  <img
+                    loading="lazy"
+                    src={
+                      "/api/meal-photo?id=" + item.id + "&v=" + item.revision
+                    }
+                    alt=""
+                  />
+                ) : (
+                  <b>{s.restaurant.slice(0, 2)}</b>
+                )}
+                <span>
+                  {s.restaurant}
+                  <small>
+                    {s.area}
+                    {s.ref.startsWith("sample-") ? " · Sample" : ""} ·{" "}
+                    {items.length} {items.length === 1 ? "meal" : "meals"}
+                  </small>
+                </span>
+                <Icon name="Arrow" />
+              </a>
+            );
+          })}
+        </div>
+      ) : (
+        <Menu
+          heading={<></>}
+          search={search}
+          category={category}
+          sort={sort}
+          preview={(m) => {
+            const sample = samples.find((s) => s.meal === m.id);
+            return sample ? (
+              <img
+                className="fc-photo"
+                loading="lazy"
+                alt={sample.title}
+                src={photo(sample)}
+              />
+            ) : null;
+          }}
+        />
+      )}
+      {!(byStore ? stores : matching).length && (
+        <div className="fc-empty">
+          {byStore ? "No matching restaurants. " : ""}
+          <button onClick={reset}>Clear filters</button>
+        </div>
+      )}
+    </div>
   );
 }
