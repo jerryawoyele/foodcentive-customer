@@ -66,6 +66,13 @@ function initial(user: User) {
   };
 }
 type Draft = ReturnType<typeof initial>;
+function savedSetup(id: User["id"]): Draft | null {
+  try {
+    return JSON.parse(localStorage.getItem("setup:" + id + ":new:0") || "null");
+  } catch {
+    return null;
+  }
+}
 function Preview({ p }: { p: Draft }) {
   return (
     <section className="mc-preview">
@@ -226,17 +233,17 @@ function Setup({
   }
   return (
     <div className="merchant mc-stack">
-      <div className="mc-row">
+      <div className="mc-row setup-nav">
         <button
+          disabled={busy}
           className="mc-text"
           onClick={() => {
-            update(p);
-            exit();
+            if (update(p)) exit();
           }}
         >
-          ← Save & exit
+          <Icon name="Back" /> Save & exit
         </button>
-        <small>{warning || "Draft saved on this device"}</small>
+        <small>{warning || "Drafts stay on this device"}</small>
       </div>
       <div className="mc-steps">
         {available.map((i, j) => (
@@ -712,7 +719,10 @@ export default function Register() {
               params.get("store")!,
               params.has("preview") ? "preview" : "edit",
             );
-          else if (!r.stores.length || params.has("new")) {
+          else if (
+            (!r.stores.length && !savedSetup(user.id)) ||
+            params.has("new")
+          ) {
             select(initial(user));
             view("edit");
           }
@@ -784,6 +794,7 @@ export default function Register() {
   if (!stores && !error) return <PageSkeleton kind="restaurant" />;
   function exit() {
     history.replaceState(null, "", "/restaurant");
+    window.scrollTo(0, 0);
     view("home");
   }
   if (mode === "edit" && base)
@@ -798,56 +809,84 @@ export default function Register() {
         <a href={"/menu?store=" + base.ref}>Manage menu →</a>
       </div>
     );
+  const draft = savedSetup(user.id);
+  const current =
+    draft && Number.isInteger(draft.step)
+      ? Math.max(0, Math.min(steps.length - 1, draft.step))
+      : 0;
+  function start() {
+    select(initial(user!));
+    view("edit");
+    window.scrollTo(0, 0);
+  }
   return (
-    <div className="merchant column mc-stack">
-      <h1>Restaurant profile</h1>
-      <a href="/settings" className="jump-link">
-        Account settings →
-      </a>
+    <div className="merchant column mc-stack restaurant-profile">
+      <div className="profile-heading">
+        <div>
+          <h1>Restaurant profile</h1>
+          <small>{user.email}</small>
+        </div>
+        <a href="/settings">Account settings ↗</a>
+      </div>
       {error && <p role="alert">{error}</p>}
+      {(draft || !stores?.length) && (
+        <article className="setup-card">
+          <div className="setup-label">
+            {draft ? "Saved on this device" : "Getting started"}
+          </div>
+          <h2>{draft?.restaurant?.trim() || "Set up your restaurant"}</h2>
+          <p>
+            {draft
+              ? "Continue from " +
+                steps[current].toLowerCase() +
+                " and review your details before submitting."
+              : "Add your restaurant details, opening hours and menu for review."}
+          </p>
+          {draft && (
+            <ol aria-label="Setup progress">
+              {steps.map((label, i) => (
+                <li
+                  key={label}
+                  aria-current={i === current ? "step" : undefined}
+                  className={i < current ? "visited" : ""}
+                >
+                  {label}
+                </li>
+              ))}
+            </ol>
+          )}
+          <button onClick={start}>
+            {draft ? "Resume setup" : "Start setup"} <Icon name="Arrow" />
+          </button>
+        </article>
+      )}
       {stores?.map((s) => (
-        <article key={s.ref} className="mc-stack">
-          <h2>{s.restaurant}</h2>
-          <small>
-            {s.area} ·{" "}
-            {s.approved === 1
-              ? "Approved"
-              : s.approved === 0
-                ? "In review"
-                : "Rejected"}
-          </small>
-          <div className="mc-chips">
+        <article key={s.ref} className="location-card">
+          <div className="profile-heading">
+            <div>
+              <h2>{s.restaurant}</h2>
+              <small>{s.area}</small>
+            </div>
+            <span className="store-status" data-state={s.approved}>
+              {s.approved === 1
+                ? "Approved"
+                : s.approved === 0
+                  ? "In review"
+                  : "Rejected"}
+            </span>
+          </div>
+          <div className="location-actions">
             <button onClick={() => load(s.ref, "edit")}>Edit profile</button>
             <button onClick={() => load(s.ref, "preview")}>Preview</button>
             <a href={"/dashboard?store=" + s.ref}>Dashboard ↗</a>
           </div>
         </article>
       ))}
-      <button
-        onClick={() => {
-          select(initial(user));
-          view("edit");
-        }}
-      >
-        {localStorage.getItem("setup:" + user.id + ":new:0")
-          ? "Resume setup"
-          : "＋ Register a restaurant"}
-      </button>
-      <details>
-        <summary>Link an existing restaurant</summary>
-        <Form
-          submit={async (v) => {
-            await api("claim", {}, v.key);
-            location.assign("/dashboard");
-          }}
-        >
-          <label>
-            Original restaurant key
-            <input required name="key" type="password" />
-          </label>
-          <button>Link restaurant</button>
-        </Form>
-      </details>
+      {!!stores?.length && !draft && (
+        <button className="mc-quiet" onClick={start}>
+          ＋ Register another restaurant
+        </button>
+      )}
       {logout}
     </div>
   );

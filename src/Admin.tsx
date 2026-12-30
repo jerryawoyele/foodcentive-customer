@@ -260,12 +260,8 @@ export default function Admin() {
         <div>
           <div className="eyebrow">FoodCentive · Admin</div>
           <h1>Dashboard</h1>
-          <a className="jump-link" href="/restaurant">
-            Switch to Restaurant →
-          </a>
         </div>
         <div className="admin-sync">
-          <small>{delayed ? "Reconnecting…" : "Auto-updates every 5s"}</small>
           <button
             className="sync-button"
             aria-label="Refresh dashboard"
@@ -275,6 +271,9 @@ export default function Admin() {
           >
             <Icon name="Refresh" />
           </button>
+          <small>
+            {delayed ? "Reconnecting…" : "Auto-updates every 5 seconds"}
+          </small>
         </div>
       </div>
       <Inbox />

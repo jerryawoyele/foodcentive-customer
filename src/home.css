@@ -725,3 +725,11 @@ main article.notice-order {
     padding-inline: 8px;
   }
 }
+
+main .commerce > button.review-back {
+  margin-bottom: 0;
+}
+main .commerce > button.review-back + article,
+main .commerce > button.review-back + .shop-pending {
+  margin-top: 12px;
+}

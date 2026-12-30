@@ -114,8 +114,12 @@ export function useDraft<T>(key: string, initial: T) {
     try {
       localStorage.setItem(key, JSON.stringify(next));
       warn("");
+      return true;
     } catch {
-      warn("Device storage full. New changes are only in this tab.");
+      warn(
+        "Could not save this draft on your device. Keep this tab open and check available storage.",
+      );
+      return false;
     }
   }
   return { value, update, warning, clear: () => localStorage.removeItem(key) };

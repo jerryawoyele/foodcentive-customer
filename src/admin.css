@@ -158,3 +158,20 @@
     animation: spinFC 0.85s linear infinite;
   }
 }
+
+.admin .admin-title {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0;
+}
+.admin .admin-sync {
+  gap: 10px;
+  margin: 0 0 12px;
+}
+main .admin > .creator {
+  margin-top: 0;
+  padding-top: 6px;
+}
+.admin .admin-title h1 {
+  margin-bottom: 6px;
+}

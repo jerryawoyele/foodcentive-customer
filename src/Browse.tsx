@@ -1284,9 +1284,6 @@ export default function Browse({ discover }: { discover: boolean }) {
                   <small>Sample restaurant</small>
                 )}
               </p>
-              <a className="jump-link" href={"/campaigns" + location.search}>
-                Browse campaigns <Icon name="Arrow" />
-              </a>
             </div>
             {meals[0] && !meals[0].url ? (
               <img src={photo(meals[0])} alt={meals[0].title} />
@@ -1429,13 +1426,13 @@ function RestaurantTabs({
     loading && !store.startsWith("sample-")
       ? undefined
       : meals?.filter((m) => m.ref === store).length,
-    campaigns?.length,
     reviews.length,
+    campaigns?.length,
   ];
   return (
     <section className="venue-tabs">
       <div className="counts" role="group" aria-label="Restaurant sections">
-        {["Menu", "Campaigns", "Reviews"].map((name, i) => (
+        {["Menu", "Reviews", "Campaigns"].map((name, i) => (
           <button
             key={name}
             aria-pressed={tab === name}

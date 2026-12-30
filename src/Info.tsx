@@ -195,27 +195,41 @@ export function Info({ route }: { route: string }) {
 type Message = { id: number; email: string; message: string; created: string };
 export function Inbox() {
   const [rows, set] = useState<Message[]>(),
-    [error, fail] = useState("");
-  async function read() {
-    try {
-      fail("");
-      set(
-        (await api<{ messages: Message[] }>("contact", { inbox: true }))
-          .messages,
-      );
-    } catch {
-      fail("Unable to load messages.");
+    [error, fail] = useState(""),
+    [open, toggle] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let active = true,
+      pending = false;
+    async function read() {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const result = await api<{ messages: Message[] }>("contact", {
+          inbox: true,
+        });
+        if (active) {
+          set(result.messages);
+          fail("");
+        }
+      } catch {
+        if (active) fail("Unable to load messages. Retrying…");
+      } finally {
+        pending = false;
+      }
     }
-  }
+    void read();
+    const timer = setInterval(read, 5000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [open]);
   return (
-    <details
-      className="creator"
-      onToggle={(e) => {
-        if (e.currentTarget.open) void read();
-      }}
-    >
+    <details className="creator" onToggle={(e) => toggle(e.currentTarget.open)}>
       <summary>Contact inbox</summary>
-      <button onClick={read}>Refresh inbox</button>
       {error ||
         (!rows
           ? "Loading…"
