@@ -1,3 +1,4 @@
+import { formatWallet, type WalletData } from "./Wallet";
 import { lazy } from "react";
 const MenuManager = lazy(() => import("./MenuManager"));
 import { WatchVideo } from "./Browse";
@@ -703,10 +704,15 @@ function Totals({ subtotal, fee }: { subtotal: number; fee: number }) {
   );
 }
 export function Checkout() {
+  const [wallet, showWallet] = useState<WalletData>();
   const { user } = useContext(Customer);
   const [bag, set] = useState<Bag & { deliveryFee: number }>(),
     [error, fail] = useState(""),
-    [receipt, finish] = useState<{ id: number; total: number }>();
+    [receipt, finish] = useState<{
+      id: number;
+      total: number;
+      walletPaid?: boolean;
+    }>();
   useEffect(() => {
     if (!user) return;
     let current = true;
@@ -726,6 +732,18 @@ export function Checkout() {
   }, [user?.id]);
   const first = bag?.bag[0],
     sample = first && first.id < 0;
+  useEffect(() => {
+    let active = true;
+    if (sample && user)
+      api<WalletData>("wallet")
+        .then((w) => {
+          if (active && w.enabled) showWallet(w);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [sample, user?.id]);
   const subtotal = bag?.bag.reduce((n, l) => n + l.unit * l.qty, 0) ?? 0;
   return (
     <div className="commerce checkout-page">
@@ -747,7 +765,11 @@ export function Checkout() {
             {first?.restaurant} · {money(receipt.total)} including the sample
             delivery fee.
           </p>
-          <p>No payment was taken and no rider was booked.</p>
+          <p>
+            {receipt.walletPaid
+              ? "Test funds deducted. No real money was charged or rider booked."
+              : "No payment was taken and no rider was booked."}
+          </p>
           <a className="pill" href="/orders">
             View order history
           </a>
@@ -780,6 +802,7 @@ export function Checkout() {
               {
                 version: bag.version,
                 deliveryFee: bag.deliveryFee,
+                payWallet: v.wallet === "on",
                 address: v.address,
                 phone: v.phone,
                 notes: v.notes,
@@ -837,6 +860,19 @@ export function Checkout() {
                 <Summary key={i} line={l} />
               ))}
               <Totals subtotal={subtotal} fee={bag.deliveryFee} />
+              {sample &&
+                wallet &&
+                (Number(wallet.balance) >=
+                (subtotal + bag.deliveryFee) * 100 ? (
+                  <label className="wallet-use">
+                    <input type="checkbox" name="wallet" />
+                    Use test wallet · {formatWallet(wallet.balance)} available
+                  </label>
+                ) : (
+                  <a href="/wallet">
+                    Add test funds · {formatWallet(wallet.balance)} available →
+                  </a>
+                ))}
               <p>
                 {sample
                   ? "Test only. No payment, restaurant notification or delivery."

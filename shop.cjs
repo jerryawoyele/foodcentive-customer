@@ -300,6 +300,17 @@ module.exports = async function shop(d, user, business) {
             "A meal changed or sold out. Remove it and choose again from the menu.",
           );
         const total = sampleFee + bag.reduce((n, x) => n + x.qty * x.unit, 0);
+        if (d.payWallet) {
+          if (!test || !require("./wallet.cjs").enabled())
+            return bad("Only sample orders accept test wallet credit.");
+          // Customer row locked above serializes all wallet spending.
+          const [wallet] = await query(
+            "SELECT COALESCE(sum(amount),0)::text AS balance FROM wallet_entries WHERE customer=$1",
+            uid,
+          );
+          if (BigInt(wallet.balance) < BigInt(total) * 100n)
+            return bad("Insufficient test wallet balance.");
+        }
         const [order] = await query(
           test
             ? "INSERT INTO sample_orders(customer,ref,restaurant,items,total,notes,delivery_fee) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING -id AS id"
@@ -313,11 +324,24 @@ module.exports = async function shop(d, user, business) {
           sampleFee,
           ...(test ? [] : [address, phone]),
         );
+        if (d.payWallet)
+          await query(
+            "INSERT INTO wallet_entries(customer,reference,amount,kind) VALUES($1,$2,$3,'sample')",
+            uid,
+            "sample-" + Math.abs(order.id),
+            -total * 100,
+          );
         await query(
           "UPDATE customers SET bag='[]',bag_version=bag_version+1 WHERE id=$1",
           uid,
         );
-        return { id: order.id, total, bag: [], version: version + 1 };
+        return {
+          id: order.id,
+          total,
+          walletPaid: !!d.payWallet,
+          bag: [],
+          version: version + 1,
+        };
       }
     }
     await query(

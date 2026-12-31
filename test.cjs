@@ -370,6 +370,7 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("checkout", { ...delivery, version: again.version }, 400);
     await shopping("quantity", { index: 0, qty: 0, version: again.version });
     await shopping("cancel", { id: request.id });
+    await require("./wallet-test.cjs")({call,shopping,delivery,url});
     const sampleMeals = require("./sample-meals.json");
     const current = await shopping("cart");
     const guestLine = { id: -1, qty: 2, revision: 1, extras: [0], unit: 1 };

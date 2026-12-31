@@ -75,6 +75,7 @@ async function customerApi(route, data, req, res) {
   }
   if(route==="shop" && data.op==="sourceMenu" && isAdmin(me))
     return await one("SELECT menu_file FROM applications WHERE reference=$1 AND menu_file IS NOT NULL",data.ref)||invalid("No menu attached.");
+  if(route==="wallet") return require("./wallet.cjs").wallet(me,data,req);
   if (route === "notifications") {
     if (!me) {res.statusCode=401;return invalid("Sign in to view notifications.")}
     const restaurantInbox = data.restaurant === true;
@@ -732,6 +733,7 @@ const server = createServer(async (req, res) => {
       if (req.method !== "POST") return reply(405, {});
       if (req.headers["content-type"]?.split(";")[0] !== "application/json")
         return reply(415, {});
+      if(file==="api/paystack-webhook") return require("./api/paystack-webhook.js")(req,res);
       let body = "";
       req.setEncoding("utf8");
       for await (const part of req) {

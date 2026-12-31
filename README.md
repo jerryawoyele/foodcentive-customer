@@ -35,3 +35,13 @@ Vercel delivers the Vite output from dist. Only fingerprinted /assets/ files hav
 Set FOODCENTIVE_ADMIN_EMAIL on the server to the authorized Gmail or managed Google Workspace account. Open /admin and sign in with that account or use the link on Profile. The server checks the verified identity for every admin request. Without that variable, admin access is closed. Never prefix it with VITE_.
 
 Use Restaurants to approve or reject applications, Customers to suspend or restore access, Campaigns to pause or resume participation, and Videos to review original links. Activity shows the most recent 100 admin decisions. Public listing changes can take up to 90 seconds to reach the edge. The test suite simulates Google identity locally and uses a separate in-memory PostgreSQL database.
+
+## Paystack wallet sandbox
+
+Set PAYSTACK_SECRET_KEY in the Vercel server environment to a Paystack test secret, then redeploy. Never put secrets in VITE_ variables. Configure the test webhook as https://foodcentive.vercel.app/api/paystack-webhook. Cloudflare Pages uses the same backend. Use a single Paystack test integration per database.
+
+Sign in and open /wallet. Use Add test funds with Paystack test checkout. Alternatively, with Dedicated Virtual Account access, consent to create a test-bank number and simulate an incoming transfer through Paystack. Do not transfer real funds. Paystack may require separate identity validation based on business category. The app does not collect BVNs.
+
+Confirm one ledger credit per verified payment, including after callback reload or webhook retry. Choose a sample meal, select the test wallet at checkout and verify the debit in Activity. The wallet uses integer kobo and the sample order uses whole naira. The sample delivery fee is included. Run npm test for the isolated provider fixtures and PostgreSQL tests.
+
+Live keys are disabled. Do not repurpose the sandbox ledger for live money. Before launch, confirm eligibility and identity requirements with Paystack, separate live records, and implement real fulfilment, refunds, dispute handling and settlement reconciliation.

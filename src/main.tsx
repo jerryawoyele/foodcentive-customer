@@ -21,7 +21,8 @@ import "./refresh.css";
 import "./social.css";
 import "./shop.css";
 import "./home.css";
-import { Wallet, Complaints } from "./Info";
+import { Wallet } from "./Wallet";
+import { Complaints } from "./Info";
 const Register = lazy(() => import("./Register"));
 window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") document.body.classList.add("keyboard");
@@ -329,7 +330,13 @@ function App() {
         }
         const search = new URLSearchParams(location.search);
         if (route === "/sign-in" && r.user) {
-          location.replace(search.has("checkout") ? "/checkout" : "/profile");
+          location.replace(
+            search.has("checkout")
+              ? "/checkout"
+              : search.has("wallet")
+                ? "/wallet"
+                : "/profile",
+          );
           return;
         }
         if (

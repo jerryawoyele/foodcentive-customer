@@ -165,3 +165,17 @@ END $$;
 CREATE OR REPLACE TRIGGER order_notice AFTER INSERT OR UPDATE OF status ON food_orders FOR EACH ROW EXECUTE FUNCTION notify_customer();
 CREATE OR REPLACE TRIGGER role_notice AFTER UPDATE OF request_state ON customers FOR EACH ROW EXECUTE FUNCTION notify_customer();
 CREATE OR REPLACE TRIGGER review_notice AFTER UPDATE OF status ON entries FOR EACH ROW EXECUTE FUNCTION notify_customer();
+
+-- Paystack sandbox only. All wallet amounts are integer kobo.
+CREATE TABLE IF NOT EXISTS wallet_accounts(
+ customer INTEGER PRIMARY KEY REFERENCES customers(id), token UUID NOT NULL, started TIMESTAMPTZ NOT NULL DEFAULT now(),
+ code TEXT UNIQUE,bank TEXT,account_number TEXT UNIQUE,account_name TEXT);
+CREATE TABLE IF NOT EXISTS wallet_intents(
+ reference TEXT PRIMARY KEY,customer INTEGER NOT NULL REFERENCES customers(id),email TEXT NOT NULL,
+ amount BIGINT NOT NULL CHECK(amount>0),created TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE INDEX IF NOT EXISTS wallet_attempts ON wallet_intents(customer,created);
+CREATE TABLE IF NOT EXISTS wallet_entries(
+ id BIGSERIAL PRIMARY KEY,customer INTEGER NOT NULL REFERENCES customers(id),reference TEXT UNIQUE NOT NULL,
+ provider_id TEXT UNIQUE,amount BIGINT NOT NULL,kind TEXT NOT NULL,created TIMESTAMPTZ NOT NULL DEFAULT now(),
+ CHECK((kind='credit' AND amount>0 AND provider_id IS NOT NULL) OR (kind='sample' AND amount<0 AND provider_id IS NULL)));
+CREATE INDEX IF NOT EXISTS wallet_activity ON wallet_entries(customer,id DESC);

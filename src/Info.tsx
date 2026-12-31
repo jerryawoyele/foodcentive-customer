@@ -152,8 +152,11 @@ export function Info({ route }: { route: string }) {
               personal details out of notes.
             </p>
             <p>
-              Administrators review submissions and support messages. Contact us
-              to request access, correction or deletion of your data.
+              If you request a test wallet account, we share your name, email
+              and phone with Paystack and store your assigned test account and
+              transaction history. Administrators review submissions and support
+              messages. Contact us to request access, correction or deletion of
+              your data.
             </p>
           </>
         ) : route === "/payments" ? (
@@ -163,6 +166,11 @@ export function Info({ route }: { route: string }) {
               No one through this pilot. FoodCentive does not take payment or
               dispatch riders yet. Do not transfer money to anyone requesting
               payment for a sample order.
+            </p>
+            <p>
+              Paystack wallet balances are simulated, have no cash value and
+              cannot be withdrawn. Only sample orders can use test funds. Never
+              send money to a test account.
             </p>
             <h2>What does the total include?</h2>
             <p>
@@ -248,37 +256,6 @@ export function Inbox() {
   );
 }
 
-export function Wallet() {
-  const { user } = useContext(Customer);
-  return (
-    <div className="column fc-account">
-      <section className="fc-wallet">
-        <Icon name="Wallet" />
-        <small>FoodCentive · NGN</small>
-        <h2>Funding coming soon</h2>
-        <p>
-          Deposits and payments are currently unavailable. No transfer is
-          required to use FoodCentive.
-        </p>
-      </section>
-      <article>
-        <h2>Activity</h2>
-        <p>
-          {user
-            ? "When payments go live, your wallet transactions will appear here."
-            : "Sign in to access your account and campaign activity."}
-        </p>
-        <a
-          className="jump-link"
-          href={user ? "/profile#campaigns" : "/profile"}
-        >
-          {user ? "My campaigns" : "Sign in"} →
-        </a>
-      </article>
-      <a href="/payments">Payments & refunds</a>
-    </div>
-  );
-}
 type Ticket = { id: number; created: string; message: string };
 export function Complaints() {
   const { user } = useContext(Customer);
