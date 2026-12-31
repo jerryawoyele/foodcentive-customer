@@ -44,7 +44,12 @@ server.listen(0, "127.0.0.1", async () => {
       assert.ok(rewrites.includes(path + " / 200"), path);
     }
     process.env.FOODCENTIVE_ADMIN_EMAIL = "admin@gmail.com";
-    const google = async (email, expected = 200, accountType = "customer") => {
+    const google = async (
+      email,
+      expected = 200,
+      accountType = "customer",
+      invite,
+    ) => {
       const { nonce, clientId } = await call("google-config");
       require("google-auth-library").OAuth2Client.prototype.verifyIdToken =
         async (options) => {
@@ -60,7 +65,12 @@ server.listen(0, "127.0.0.1", async () => {
           };
         };
       await call("google", { credential: "wrong-nonce" }, "", 400);
-      await call("google", { credential: nonce, accountType }, "", expected);
+      await call(
+        "google",
+        { credential: nonce, accountType, invite },
+        "",
+        expected,
+      );
     };
     await call("contact", { inbox: true }, "", 403);
     const ticket = await call("contact", {
@@ -370,7 +380,7 @@ server.listen(0, "127.0.0.1", async () => {
     await shopping("checkout", { ...delivery, version: again.version }, 400);
     await shopping("quantity", { index: 0, qty: 0, version: again.version });
     await shopping("cancel", { id: request.id });
-    await require("./wallet-test.cjs")({call,shopping,delivery,url});
+    await require("./wallet-test.cjs")({ call, shopping, delivery, url });
     const sampleMeals = require("./sample-meals.json");
     const current = await shopping("cart");
     const guestLine = { id: -1, qty: 2, revision: 1, extras: [0], unit: 1 };
@@ -753,6 +763,7 @@ server.listen(0, "127.0.0.1", async () => {
     await changeRole("approve", 3);
     await google(student);
     assert.equal((await call("profile")).user.business, true);
+    await require("./growth-test.cjs")({ db, call, google, reference, meal });
     console.log("FoodCentive integration tests passed");
   } finally {
     server.close();

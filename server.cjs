@@ -75,6 +75,7 @@ async function customerApi(route, data, req, res) {
   }
   if(route==="shop" && data.op==="sourceMenu" && isAdmin(me))
     return await one("SELECT menu_file FROM applications WHERE reference=$1 AND menu_file IS NOT NULL",data.ref)||invalid("No menu attached.");
+  if(route==="growth")return require("./growth.cjs")(data,me,res);
   if(route==="wallet") return require("./wallet.cjs").wallet(me,data,req);
   if (route === "notifications") {
     if (!me) {res.statusCode=401;return invalid("Sign in to view notifications.")}
@@ -131,7 +132,7 @@ async function customerApi(route, data, req, res) {
     const user =
       route === "email-confirm"
         ? await require("./email.cjs").verifyCode(data, req)
-        : challenge && (await identify(data.credential, hash(challenge),data.accountType==="restaurant"?"restaurant":"customer"));
+        : challenge && (await identify(data.credential, hash(challenge),data.accountType==="restaurant"?"restaurant":"customer",clean(data.invite,12)));
     if (!user)
       return invalid(
         route === "email-confirm"
@@ -264,7 +265,7 @@ async function customerApi(route, data, req, res) {
     )
       return invalid("Check your spending amount.");
     const saved = await one(
-      `WITH changed AS (UPDATE campaigns SET spent=$1 WHERE id=$2 AND spent=$3 AND budget >= $1 AND ($4 OR ref IN (SELECT ref FROM owners WHERE manager=$5 AND approved=1)) RETURNING id) INSERT INTO admin_events(actor,category,target,decision) SELECT $5,'campaigns',id::text,$6 FROM changed RETURNING id`,
+      `WITH changed AS (UPDATE campaigns SET spent=$1 WHERE id=$2 AND spent=$3 AND budget >= $1 AND $1 >= (SELECT coalesce(sum(cash),0) FROM creator_events WHERE campaign=$2 AND state='approved') AND ($4 OR ref IN (SELECT ref FROM owners WHERE manager=$5 AND approved=1)) RETURNING id) INSERT INTO admin_events(actor,category,target,decision) SELECT $5,'campaigns',id::text,$6 FROM changed RETURNING id`,
       data.spent,
       data.id,
       data.previous,
@@ -387,7 +388,7 @@ async function api(route, data, key, me) {
       return invalid("Sign in with the matching restaurant account.");
     return register(data, me.id);
   }
-  const select = `SELECT c.id,c.ref,c.title,c.terms,c.start,c."end",c.paused,c.asset,c.budget,c.spent,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
+  const select = `SELECT c.id,c.ref,c.title,c.terms,coalesce(cr.video,(cfg.rules->>'videoCash')::int) video_rate,coalesce(cr.sale,(cfg.rules->>'saleCash')::int) sale_rate,c.start,c."end",c.paused,c.asset,c.budget,c.spent,(c.artwork IS NOT NULL) AS has_artwork,COALESCE(a.restaurant,'FoodCentive') restaurant,COALESCE(a.area,'Social') area FROM campaigns c CROSS JOIN creator_config cfg LEFT JOIN creator_rates cr ON cr.campaign=c.id LEFT JOIN applications a ON a.reference=c.ref LEFT JOIN owners o ON o.ref=c.ref WHERE (c.ref IS NULL OR o.approved=1) AND NOT c.paused AND $1 BETWEEN start AND "end"`;
   if (route === "discover")
     return { campaigns: await many(select + " ORDER BY id DESC", today) };
   if (route === "join" || route === "submit") {

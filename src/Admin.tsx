@@ -1,3 +1,4 @@
+import { GrowthAdmin } from "./Growth";
 import { WatchVideo } from "./Browse";
 import { Inbox } from "./Info";
 import { Spending } from "./Budget";
@@ -277,6 +278,7 @@ export default function Admin() {
         </div>
       </div>
       <Inbox />
+      <GrowthAdmin />
       {data?.customers.some((r) => r.request_state === "pending") && (
         <section className="account-requests">
           <h2>Account change requests</h2>

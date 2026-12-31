@@ -12,6 +12,8 @@ export type Campaign = {
   end: string;
 };
 export type Listing = Campaign & {
+  video_rate?: number;
+  sale_rate?: number;
   ref: string | null;
   has_artwork: boolean;
   restaurant: string;
@@ -48,6 +50,8 @@ export async function api<T>(
   const isPublic =
     action === "browse" ||
     (action === "discover" && !Object.hasOwn(data, "fresh"));
+  if (action === "google" || action === "email-confirm")
+    data = { ...data, invite: sessionStorage.getItem("fc-invite") };
   const response = await fetch("/api/" + action, {
     method: isPublic ? "GET" : "POST",
     credentials: isPublic ? "omit" : "same-origin",
@@ -65,8 +69,10 @@ export async function api<T>(
     sessionStorage.removeItem("fc-area");
     sessionStorage.setItem("fc-profile", "guest");
   }
-  if (action === "google" || action === "email-confirm")
+  if (action === "google" || action === "email-confirm") {
+    sessionStorage.removeItem("fc-invite");
     sessionStorage.setItem("fc-profile", "customer");
+  }
   return result;
 }
 export function Form({

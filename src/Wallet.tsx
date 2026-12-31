@@ -85,7 +85,7 @@ export function Wallet() {
     <div className="column fc-account wallet-page">
       <section className="fc-wallet">
         <Icon name="Wallet" />
-        <small>FoodCentive · NGN {state?.enabled && " · Test mode"}</small>
+        <small>FoodCentive · NGN · Test mode</small>
         <h2>
           {!user ? "Your wallet" : state ? formatWallet(state.balance) : "—"}
         </h2>
@@ -105,7 +105,7 @@ export function Wallet() {
         ) : (
           <p>
             {state
-              ? "Funding is unavailable until Paystack test mode is connected."
+              ? "Creator credits can be used on sample orders. Paystack funding is offline."
               : "Checking balance…"}
           </p>
         )}
@@ -269,13 +269,15 @@ export function Wallet() {
                 <b>
                   {t.kind === "credit"
                     ? "Paystack test deposit"
-                    : "Sample order #" + t.reference.slice(7)}
+                    : t.kind === "reward"
+                      ? "Creator reward"
+                      : "Sample order #" + t.reference.slice(7)}
                 </b>
                 <small>{new Date(t.created).toLocaleString("en-NG")}</small>
                 <small>{t.reference}</small>
               </div>
               <strong>
-                {t.kind === "credit" ? "+" : ""}
+                {t.kind !== "sample" ? "+" : ""}
                 {formatWallet(t.amount)}
               </strong>
             </div>

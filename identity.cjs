@@ -5,7 +5,7 @@ const clientId =
   "555834054096-u4l2a105n5dtsgu306rau9j6k1m419jn.apps.googleusercontent.com";
 const client = new OAuth2Client(clientId);
 
-async function identify(credential, nonce, type = "customer") {
+async function identify(credential, nonce, type = "customer", invite = "") {
   if (!nonce || typeof credential !== "string") return null;
   let profile;
   try {
@@ -28,8 +28,8 @@ async function identify(credential, nonce, type = "customer") {
   const authoritative = email.endsWith("@gmail.com") || !!profile.hd;
   // Bind a legacy email only when Google controls the address. Future logins use the Google subject.
   const row = await one(
-    `INSERT INTO customers(email,name,google_sub,account_type)
- SELECT $1,$2,$3,$5 WHERE NOT EXISTS (SELECT 1 FROM customers WHERE google_sub=$3)
+    `INSERT INTO customers(email,name,google_sub,account_type,invited_by)
+ SELECT $1,$2,$3,$5,CASE WHEN $5='customer' THEN inviter($6,$1) END WHERE NOT EXISTS (SELECT 1 FROM customers WHERE google_sub=$3)
  ON CONFLICT(email) DO UPDATE SET google_sub=excluded.google_sub, salt=NULL, verifier=NULL
  WHERE customers.google_sub IS NULL AND $4 AND NOT customers.suspended RETURNING id`,
     email,
@@ -37,6 +37,7 @@ async function identify(credential, nonce, type = "customer") {
     profile.sub,
     authoritative,
     type,
+    invite,
   );
   const user = await one(
     "SELECT id,email,suspended FROM customers WHERE google_sub=$1",

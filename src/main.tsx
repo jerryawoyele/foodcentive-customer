@@ -238,6 +238,9 @@ function Notifications({
     </div>
   );
 }
+const invite = new URLSearchParams(location.search).get("invite");
+if (invite && /^[A-F0-9]{12}$/i.test(invite))
+  sessionStorage.setItem("fc-invite", invite);
 function App() {
   const [page, setPage] = useState(pageKey);
   const detail = campaignPath.exec(location.pathname);

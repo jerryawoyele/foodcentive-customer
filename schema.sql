@@ -179,3 +179,106 @@ CREATE TABLE IF NOT EXISTS wallet_entries(
  provider_id TEXT UNIQUE,amount BIGINT NOT NULL,kind TEXT NOT NULL,created TIMESTAMPTZ NOT NULL DEFAULT now(),
  CHECK((kind='credit' AND amount>0 AND provider_id IS NOT NULL) OR (kind='sample' AND amount<0 AND provider_id IS NULL)));
 CREATE INDEX IF NOT EXISTS wallet_activity ON wallet_entries(customer,id DESC);
+
+-- Creator growth. Reward amounts are whole test naira until wallet posting.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS invite_code TEXT DEFAULT upper(substr(replace(gen_random_uuid()::text,'-',''),1,12));
+CREATE UNIQUE INDEX IF NOT EXISTS invite_codes ON customers(invite_code);
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS invited_by INTEGER REFERENCES customers(id);
+CREATE TABLE IF NOT EXISTS creator_config(id INTEGER PRIMARY KEY CHECK(id=1),rules JSONB NOT NULL);
+INSERT INTO creator_config VALUES(1,'{"signup":10,"firstVideo":100,"firstOrder":200,"video":50,"sale":25,"weekly":100,"weeklyGoal":3,"signupCash":0,"firstVideoCash":0,"firstOrderCash":0,"videoCash":0,"saleCash":0,"weeklyCash":0,"firstPrize":0,"secondPrize":0,"thirdPrize":0,"monthlyCap":0,"creatorBadge":3,"referrerBadge":5,"ambassadorBadge":1000}') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS creator_events(
+ id SERIAL PRIMARY KEY,creator INTEGER NOT NULL REFERENCES customers(id),kind TEXT NOT NULL,source TEXT NOT NULL,
+ referred INTEGER REFERENCES customers(id),campaign INTEGER REFERENCES campaigns(id),entry INTEGER REFERENCES entries(id),
+ points INTEGER NOT NULL CHECK(points>=0),cash INTEGER NOT NULL CHECK(cash>=0),created TIMESTAMPTZ DEFAULT now(),
+ state TEXT NOT NULL CHECK(state IN ('pending','approved','rejected')),actor INTEGER REFERENCES customers(id),decided TIMESTAMPTZ,
+ UNIQUE(creator,kind,source));
+CREATE INDEX IF NOT EXISTS creator_totals ON creator_events(creator,created);
+CREATE TABLE IF NOT EXISTS creator_views(entry INTEGER REFERENCES entries(id),viewer INTEGER REFERENCES customers(id),PRIMARY KEY(entry,viewer));
+CREATE TABLE IF NOT EXISTS creator_sales(
+ order_id INTEGER PRIMARY KEY REFERENCES food_orders(id),entry INTEGER REFERENCES entries(id),campaign INTEGER REFERENCES campaigns(id),
+ creator INTEGER REFERENCES customers(id),actor INTEGER REFERENCES customers(id),state TEXT NOT NULL DEFAULT 'pending',decided TIMESTAMPTZ);
+CREATE TABLE IF NOT EXISTS creator_rates(campaign INTEGER PRIMARY KEY REFERENCES campaigns(id),video INTEGER NOT NULL,sale INTEGER NOT NULL);
+ALTER TABLE wallet_entries DROP CONSTRAINT IF EXISTS wallet_entries_check;
+ALTER TABLE wallet_entries ADD CONSTRAINT wallet_entries_check CHECK((kind='credit' AND amount>0 AND provider_id IS NOT NULL) OR (kind='sample' AND amount<0 AND provider_id IS NULL) OR (kind='reward' AND amount>0 AND provider_id IS NULL));
+
+CREATE OR REPLACE FUNCTION growth_event(who int,action text,origin text,friend int DEFAULT NULL,cid int DEFAULT NULL,vid int DEFAULT NULL) RETURNS void LANGUAGE plpgsql AS $$
+DECLARE cfg jsonb; pts int; amt int;
+BEGIN
+ IF who IS NULL OR who=friend OR NOT EXISTS(SELECT 1 FROM customers WHERE id=who AND NOT suspended) THEN RETURN; END IF;
+ SELECT rules INTO cfg FROM creator_config WHERE id=1;
+ pts:=(cfg->>action)::int; amt:=(cfg->>(action||'Cash'))::int;
+ IF cid IS NOT NULL THEN
+  amt:=coalesce((SELECT CASE WHEN action='sale' THEN sale ELSE video END FROM creator_rates WHERE campaign=cid),amt);
+ END IF;
+ INSERT INTO creator_events(creator,kind,source,referred,campaign,entry,points,cash,state)
+ VALUES(who,action,origin,friend,cid,vid,pts,amt,CASE WHEN amt>0 OR friend IS NOT NULL THEN 'pending' ELSE 'approved' END)
+ ON CONFLICT DO NOTHING;
+END $$;
+CREATE OR REPLACE FUNCTION creator_signup() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF NEW.invited_by IS NOT NULL THEN
+ PERFORM growth_event(NEW.invited_by,'signup',NEW.id::text,NEW.id);
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER creator_signup AFTER INSERT ON customers FOR EACH ROW EXECUTE FUNCTION creator_signup();
+
+CREATE OR REPLACE FUNCTION creator_video() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE cid int;weekstart timestamp; goal int;
+BEGIN
+ IF NEW.status='Approved' AND OLD.status IS DISTINCT FROM NEW.status AND NEW.customer IS NOT NULL THEN
+ SELECT campaign INTO cid FROM receipts WHERE code=NEW.code;
+ IF cid IS NULL THEN RETURN NEW; END IF;
+ PERFORM growth_event(NEW.customer,'video',NEW.id::text,NULL,cid,NEW.id);
+ PERFORM growth_event((SELECT invited_by FROM customers WHERE id=NEW.customer),'firstVideo',NEW.customer::text,NEW.customer,NULL,NEW.id);
+ weekstart:=date_trunc('week',now() AT TIME ZONE 'Africa/Lagos');
+ SELECT (rules->>'weeklyGoal')::int INTO goal FROM creator_config;
+ IF (SELECT count(*) FROM creator_events WHERE creator=NEW.customer AND kind='video' AND state<>'rejected' AND created>=weekstart AT TIME ZONE 'Africa/Lagos')>=goal THEN
+ PERFORM growth_event(NEW.customer,'weekly',weekstart::date::text);
+ END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER creator_video AFTER UPDATE OF status ON entries FOR EACH ROW EXECUTE FUNCTION creator_video();
+
+CREATE OR REPLACE FUNCTION creator_order() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO creator_sales(order_id,entry,campaign,creator)
+ SELECT NEW.id,e.id,c.id,e.customer FROM jsonb_array_elements(NEW.items) WITH ORDINALITY item(value,idx)
+ JOIN entries e ON e.id=(item.value->>'entry')::int AND e.meal=(item.value->>'id')::int
+ JOIN receipts r ON r.code=e.code JOIN campaigns c ON c.id=r.campaign
+ JOIN owners o ON o.ref=c.ref JOIN customers u ON u.id=e.customer
+ WHERE c.ref=NEW.ref AND e.status='Approved' AND NOT c.paused AND NOT u.suspended
+ AND e.customer<>NEW.customer AND o.manager IS DISTINCT FROM e.customer AND o.manager IS DISTINCT FROM NEW.customer
+ AND to_char(now() AT TIME ZONE 'Africa/Lagos','YYYY-MM-DD') BETWEEN c.start AND c."end"
+ ORDER BY idx LIMIT 1;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER creator_order AFTER INSERT ON food_orders FOR EACH ROW EXECUTE FUNCTION creator_order();
+
+CREATE OR REPLACE FUNCTION creator_settle() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE cap int; used bigint; periodStart timestamptz;
+BEGIN
+ IF NEW.state='approved' AND OLD.state='pending' AND NEW.cash>0 THEN
+ SELECT (rules->>'monthlyCap')::int INTO cap FROM creator_config WHERE id=1 FOR UPDATE;
+ periodStart:=date_trunc('month',now() AT TIME ZONE 'Africa/Lagos') AT TIME ZONE 'Africa/Lagos';
+ SELECT coalesce(sum(cash),0) INTO used FROM creator_events WHERE state='approved' AND decided>=periodStart AND id<>NEW.id;
+ IF used+NEW.cash>cap THEN RAISE EXCEPTION 'monthly limit' USING ERRCODE='FC001'; END IF;
+ IF NEW.campaign IS NOT NULL THEN
+ UPDATE campaigns SET spent=spent+NEW.cash WHERE id=NEW.campaign AND budget-spent>=NEW.cash;
+ IF NOT FOUND THEN RAISE EXCEPTION 'campaign limit' USING ERRCODE='FC002'; END IF;
+ END IF;
+ INSERT INTO wallet_entries(customer,reference,kind,amount) VALUES(NEW.creator,'reward-'||NEW.id,'reward',NEW.cash::bigint*100);
+ INSERT INTO notifications(customer,message,destination) VALUES(NEW.creator,'Creator reward · ₦'||NEW.cash||' test funds','/wallet');
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER creator_settle BEFORE UPDATE OF state ON creator_events FOR EACH ROW EXECUTE FUNCTION creator_settle();
+
+ALTER TABLE food_orders DROP CONSTRAINT IF EXISTS food_orders_status_check;
+ALTER TABLE food_orders ADD CONSTRAINT food_orders_status_check CHECK(status IN ('Requested','Available','Declined','Cancelled','Completed'));
+CREATE OR REPLACE FUNCTION inviter(code text, address text) RETURNS int LANGUAGE SQL STABLE AS $$
+ SELECT id FROM customers WHERE invite_code=upper(code) AND NOT suspended AND account_type='customer'
+ AND lower(replace(split_part(split_part(email,'@',1),'+',1),'.','')||'@'||replace(split_part(email,'@',2),'googlemail.com','gmail.com'))<>
+ lower(replace(split_part(split_part(address,'@',1),'+',1),'.','')||'@'||replace(split_part(address,'@',2),'googlemail.com','gmail.com'))
+$$;

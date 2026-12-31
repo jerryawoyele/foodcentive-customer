@@ -233,9 +233,11 @@ module.exports = async function shop(d, user, business) {
         )
           return bad("Invalid extras.");
         const unit = meal.price + extras.reduce((n, x) => n + x.price, 0);
+        const entry = valid(d.entry, 2147483647) && !sample ? d.entry : null;
         const line = bag.find(
           (x) =>
             x.id === id &&
+            (x.entry ?? null) === entry &&
             x.revision === meal.revision &&
             JSON.stringify(x.extras) === JSON.stringify(extras),
         );
@@ -243,6 +245,7 @@ module.exports = async function shop(d, user, business) {
         else
           bag.push({
             id,
+            entry,
             revision: meal.revision,
             ref: meal.ref,
             restaurant: meal.restaurant,
@@ -301,7 +304,7 @@ module.exports = async function shop(d, user, business) {
           );
         const total = sampleFee + bag.reduce((n, x) => n + x.qty * x.unit, 0);
         if (d.payWallet) {
-          if (!test || !require("./wallet.cjs").enabled())
+          if (!test)
             return bad("Only sample orders accept test wallet credit.");
           // Customer row locked above serializes all wallet spending.
           const [wallet] = await query(

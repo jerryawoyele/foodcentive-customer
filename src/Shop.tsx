@@ -39,7 +39,7 @@ type Line = Pick<Meal, "id" | "name" | "extras" | "restaurant" | "ref"> & {
 };
 type Bag = { bag: Line[]; version: number };
 
-type GuestLine = Line & { revision: number; choices: number[] };
+type GuestLine = Line & { entry?: number; revision: number; choices: number[] };
 const guestKey = "fc-guest-bag";
 function guest(): GuestLine[] {
   try {
@@ -53,7 +53,13 @@ function saveGuest(bag: GuestLine[]) {
   sync(bag);
   return { bag, version: 0, deliveryFee: 1500 };
 }
-function addGuest(m: Meal, qty: number, choices: number[], unit: number) {
+function addGuest(
+  m: Meal,
+  qty: number,
+  choices: number[],
+  unit: number,
+  entry?: number,
+) {
   const lines = guest();
   if (lines.length && lines[0].ref !== m.ref)
     throw new Error(
@@ -64,6 +70,7 @@ function addGuest(m: Meal, qty: number, choices: number[], unit: number) {
     (l) =>
       l.id === m.id &&
       l.revision === m.revision &&
+      l.entry === entry &&
       String(l.choices) === String(choices),
   );
   if (existing) existing.qty += qty;
@@ -77,6 +84,7 @@ function addGuest(m: Meal, qty: number, choices: number[], unit: number) {
       unit,
       qty,
       choices,
+      entry,
       extras: choices.map((i) => m.extras[i]),
     });
   if (lines.length > 20 || (existing?.qty || 0) > 20)
@@ -125,7 +133,8 @@ async function importBag(version: number, replace = false) {
   const imported = await shop<Bag & { deliveryFee: number }>("import", {
     version,
     replace,
-    lines: guest().map(({ id, revision, qty, choices }) => ({
+    lines: guest().map(({ id, revision, qty, choices, entry }) => ({
+      entry,
       id,
       revision,
       qty,
@@ -266,12 +275,14 @@ function DecisionInfo({ meal: m }: { meal: Meal }) {
   );
 }
 function Buy({
+  entry,
   meal: m,
 
   auto = false,
 }: {
   meal: Meal;
 
+  entry?: number;
   auto?: boolean;
 }) {
   const { user } = useContext(Customer);
@@ -353,8 +364,9 @@ function Buy({
               <Form
                 submit={async () => {
                   const r = !user
-                    ? addGuest(m, qty, extras, unit)
+                    ? addGuest(m, qty, extras, unit, entry)
                     : await shop<Bag>("add", {
+                        entry,
                         id: m.id,
                         revision: m.revision,
                         qty,
@@ -468,9 +480,17 @@ function Stepper({
     </div>
   );
 }
-export function VideoOrder({ id, store }: { id: number; store: string }) {
+export function VideoOrder({
+  id,
+  store,
+  entry,
+}: {
+  id: number;
+  store: string;
+  entry?: number;
+}) {
   const m = useContext(Food).meals?.find((x) => x.id === id && x.ref === store);
-  return m ? <Buy meal={m} /> : null;
+  return m ? <Buy meal={m} entry={entry} /> : null;
 }
 export function menuSelection(
   meals: Meal[] | undefined,
@@ -737,7 +757,7 @@ export function Checkout() {
     if (sample && user)
       api<WalletData>("wallet")
         .then((w) => {
-          if (active && w.enabled) showWallet(w);
+          if (active && (w.enabled || Number(w.balance) > 0)) showWallet(w);
         })
         .catch(() => {});
     return () => {
@@ -870,7 +890,10 @@ export function Checkout() {
                   </label>
                 ) : (
                   <a href="/wallet">
-                    Add test funds · {formatWallet(wallet.balance)} available →
+                    {wallet.enabled
+                      ? "Add test funds"
+                      : "Insufficient test credit"}{" "}
+                    · {formatWallet(wallet.balance)} available →
                   </a>
                 ))}
               <p>

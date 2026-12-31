@@ -71,6 +71,14 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
   const meal = useContext(Food).meals?.find(
     (m) => m.id === s.meal && m.ref === s.ref,
   );
+  useEffect(() => {
+    if (!active || !user || !s.url) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden)
+        void api("growth", { op: "view", entry: s.id }).catch(() => {});
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [active, user?.id, s.url, s.id]);
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false),
@@ -240,7 +248,13 @@ function Reel({ story: s, active }: { story: Story; active: boolean }) {
             <Icon name="Up" />
           </span>
         </button>
-        {active && s.meal ? <VideoOrder id={s.meal} store={s.ref} /> : null}
+        {active && s.meal ? (
+          <VideoOrder
+            entry={s.url ? s.id : undefined}
+            id={s.meal}
+            store={s.ref}
+          />
+        ) : null}
       </div>
     </section>
   );

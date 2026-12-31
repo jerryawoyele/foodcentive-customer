@@ -4,6 +4,7 @@ const actions = new Set([
   "browse",
   "shop",
   "wallet",
+  "growth",
   "notifications",
   "contact",
   "profile",

@@ -1,3 +1,4 @@
+import { GrowthHub } from "./Growth";
 import { WatchVideo } from "./Browse";
 import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
@@ -113,36 +114,38 @@ export default function Join({ id }: { id?: string }) {
             : c.ref !== null),
     )
     .sort((a, b) => a.end.localeCompare(b.end));
-  return (
-    <div className={ref ? "campaign-board scoped-campaigns" : "campaign-board"}>
+  const content = (
+    <>
       {ref && (
-        <a className="back-link" href={"/discover" + location.search}>
-          <Icon name="Back" />
-          Back to restaurant
-        </a>
+        <>
+          <a className="back-link" href={"/discover" + location.search}>
+            <Icon name="Back" />
+            Back to restaurant
+          </a>
+          <section className="banner campaign-hero">
+            <div>
+              <div className="eyebrow">
+                Creator hub ·{" "}
+                {new Date().toLocaleDateString("en-GB", {
+                  timeZone: "Africa/Lagos",
+                  weekday: "long",
+                  day: "numeric",
+                  month: "short",
+                })}
+              </div>
+              <h1>
+                {ref
+                  ? (scoped[0]?.restaurant || "Restaurant") + " campaigns"
+                  : "Today’s campaigns"}
+              </h1>
+              <p>Pick a brief, check the reward and share your video.</p>
+            </div>
+            <div className="open-total">
+              <strong>{list ? scoped.length : "…"}</strong> open now
+            </div>
+          </section>
+        </>
       )}
-      <section className="banner campaign-hero">
-        <div>
-          <div className="eyebrow">
-            Creator hub ·{" "}
-            {new Date().toLocaleDateString("en-GB", {
-              timeZone: "Africa/Lagos",
-              weekday: "long",
-              day: "numeric",
-              month: "short",
-            })}
-          </div>
-          <h1>
-            {ref
-              ? (scoped[0]?.restaurant || "Restaurant") + " campaigns"
-              : "Today’s campaigns"}
-          </h1>
-          <p>Pick a brief, check the reward and share your video.</p>
-        </div>
-        <div className="open-total">
-          <strong>{list ? scoped.length : "…"}</strong> open now
-        </div>
-      </section>
       {!ref && user?.admin && (
         <>
           <Creator
@@ -194,6 +197,11 @@ export default function Join({ id }: { id?: string }) {
         )
       )}
       <CampaignCards visible={visible} suffix={suffix} />
+    </>
+  );
+  return (
+    <div className={ref ? "campaign-board scoped-campaigns" : "campaign-board"}>
+      {ref ? content : <GrowthHub>{content}</GrowthHub>}
     </div>
   );
 }
@@ -388,6 +396,22 @@ function CampaignPage({
             {formatDate(c.start)} – {formatDate(c.end, true)} · Lagos time
           </p>
           <Balance item={c} />
+          {(!!c.video_rate || !!(c.ref && c.sale_rate)) && (
+            <p>
+              Test rewards ·{" "}
+              {[
+                c.video_rate
+                  ? "₦" + c.video_rate.toLocaleString() + " per approved review"
+                  : "",
+                c.ref && c.sale_rate
+                  ? "₦" + c.sale_rate.toLocaleString() + " per confirmed sale"
+                  : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              . Subject to admin approval and available budget.
+            </p>
+          )}
         </div>
       </section>
       <div className="campaign-columns">
