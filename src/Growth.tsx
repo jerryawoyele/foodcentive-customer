@@ -128,7 +128,7 @@ function Activity({ rows }: { rows: EventRow[] }) {
     <p>Reward activity will appear here.</p>
   );
 }
-function Board() {
+export function Board() {
   const [period, choose] = useState("week");
   const { data, status } = useGrowth<{ results: Rank[] }>("board", period);
   return (
@@ -388,17 +388,19 @@ export function GrowthHub({ children }: { children: ReactNode }) {
             </p>
           )}
           <div className="growth-actions">
-            {["Dashboard", "Invite & earn"].map((label) => (
-              <button
-                key={label}
-                aria-pressed={page === label}
-                onClick={() =>
-                  user ? go(page === label ? "Campaigns" : label) : prompt()
-                }
-              >
-                {label}
-              </button>
-            ))}
+            <a className="leaderboard-link" href="/campaigns?view=leaderboard">
+              Leaderboard
+            </a>
+            <button
+              aria-pressed={page === "Invite & earn"}
+              onClick={() =>
+                user
+                  ? go(page === "Invite & earn" ? "Campaigns" : "Invite & earn")
+                  : prompt()
+              }
+            >
+              Invite & earn
+            </button>
             {user ? (
               <a href="/wallet">Wallet ↗</a>
             ) : (
@@ -409,11 +411,13 @@ export function GrowthHub({ children }: { children: ReactNode }) {
         <Icon name="Campaigns" />
       </section>
       <div className="growth-tabs">
-        {["Campaigns", "Leaderboard"].map((name) => (
+        {["Campaigns", "Dashboard"].map((name) => (
           <button
             key={name}
             aria-pressed={page === name}
-            onClick={() => go(name)}
+            onClick={() =>
+              name === "Dashboard" && !user ? prompt() : go(name)
+            }
           >
             {name}
           </button>
@@ -421,8 +425,6 @@ export function GrowthHub({ children }: { children: ReactNode }) {
       </div>
       {page === "Campaigns" ? (
         children
-      ) : page === "Leaderboard" ? (
-        <Board />
       ) : (
         <>
           {status}

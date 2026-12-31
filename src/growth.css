@@ -72,12 +72,12 @@
   font-weight: 650;
   margin: 0;
 }
-.creator-hero .growth-actions button:first-child,
+.growth .creator-hero .growth-actions .leaderboard-link,
 .controls .growth-actions button:first-child {
   background: var(--lime);
   color: var(--ink);
 }
-.creator-hero .growth-actions button + button {
+.growth .creator-hero .growth-actions .leaderboard-link + button {
   background: white;
   color: var(--ink);
 }
@@ -278,4 +278,11 @@
   .growth-tabs {
     gap: 3px;
   }
+}
+
+.growth .creator-hero .growth-actions .leaderboard-link {
+  padding-inline: 14px;
+}
+.campaign-board.growth > .review-back + .creator-panel {
+  margin-top: 0;
 }
