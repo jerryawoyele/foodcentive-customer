@@ -77,7 +77,8 @@
   background: var(--lime);
   color: var(--ink);
 }
-.growth .creator-hero .growth-actions .leaderboard-link + button {
+.growth .creator-hero .growth-actions .invite-link {
+  padding-inline: 14px;
   background: white;
   color: var(--ink);
 }

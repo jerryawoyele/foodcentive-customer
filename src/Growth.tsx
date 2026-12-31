@@ -170,12 +170,35 @@ export function Board() {
     </article>
   );
 }
+export function InvitePage() {
+  const { user } = useContext(Customer);
+  const { data, status } = useGrowth<Summary>("mine", String(user?.id), !!user);
+  if (user === null)
+    return (
+      <article className="creator-panel">
+        <h2>Invite &amp; Earn</h2>
+        <p>
+          Sign in to get your personal link and earn rewards when friends join
+          and share reviews.
+        </p>
+        <a className="pill" href="/sign-in?invitePage=1">
+          Sign in
+        </a>
+      </article>
+    );
+  return (
+    <>
+      {status}
+      {user && data && <Invite data={data} />}
+    </>
+  );
+}
 function Invite({ data }: { data: Summary }) {
   const [result, show] = useState("");
   const link = location.origin + "/campaigns?invite=" + data.stats.code;
   return (
     <article className="creator-panel">
-      <h2>Invite creators</h2>
+      <h2>Invite &amp; Earn</h2>
       <p>
         Share your link before a friend signs up. Their first verified signup,
         approved video and confirmed sale can each earn you rewards after
@@ -391,16 +414,9 @@ export function GrowthHub({ children }: { children: ReactNode }) {
             <a className="leaderboard-link" href="/campaigns?view=leaderboard">
               Leaderboard
             </a>
-            <button
-              aria-pressed={page === "Invite & earn"}
-              onClick={() =>
-                user
-                  ? go(page === "Invite & earn" ? "Campaigns" : "Invite & earn")
-                  : prompt()
-              }
-            >
-              Invite & earn
-            </button>
+            <a className="invite-link" href="/campaigns?view=invite">
+              Invite &amp; Earn
+            </a>
             {user ? (
               <a href="/wallet">Wallet ↗</a>
             ) : (
@@ -428,12 +444,7 @@ export function GrowthHub({ children }: { children: ReactNode }) {
       ) : (
         <>
           {status}
-          {data &&
-            (page === "Dashboard" ? (
-              <Dashboard data={data} />
-            ) : (
-              <Invite data={data} />
-            ))}
+          {data && <Dashboard data={data} />}
         </>
       )}
     </div>

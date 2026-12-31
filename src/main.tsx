@@ -336,9 +336,11 @@ function App() {
           location.replace(
             search.has("checkout")
               ? "/checkout"
-              : search.has("wallet")
-                ? "/wallet"
-                : "/profile",
+              : search.has("invitePage")
+                ? "/campaigns?view=invite"
+                : search.has("wallet")
+                  ? "/wallet"
+                  : "/profile",
           );
           return;
         }

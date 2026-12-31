@@ -1,4 +1,4 @@
-import { Board, GrowthHub } from "./Growth";
+import { Board, GrowthHub, InvitePage } from "./Growth";
 import { WatchVideo } from "./Browse";
 import { Balance } from "./Budget";
 import { Creator } from "./CampaignTools";
@@ -31,8 +31,8 @@ function formatDate(date: string, year = false) {
   });
 }
 export default function Join({ id }: { id?: string }) {
-  const leaderboard =
-    !id && new URLSearchParams(location.search).get("view") === "leaderboard";
+  const view = id ? null : new URLSearchParams(location.search).get("view");
+  const standalone = view === "leaderboard" || view === "invite";
   const initial = new URLSearchParams(location.search).get("filter") || "All";
 
   const [filter, choose] = useState(
@@ -43,21 +43,21 @@ export default function Join({ id }: { id?: string }) {
   const [list, set] = useState<Listing[]>(),
     [error, fail] = useState("");
   useEffect(() => {
-    if (leaderboard) return;
+    if (standalone) return;
     api<{ campaigns: Listing[] }>(
       "discover",
       user?.admin ? { fresh: true } : {},
     )
       .then((r) => set(r.campaigns))
       .catch((e) => fail(String(e)));
-  }, [user?.admin, leaderboard]);
-  if (leaderboard)
+  }, [user?.admin, standalone]);
+  if (standalone)
     return (
       <div className="campaign-board growth">
         <a className="review-back" href="/campaigns">
           <Icon name="Back" /> Back
         </a>
-        <Board />
+        {view === "invite" ? <InvitePage /> : <Board />}
       </div>
     );
   if (error) return <p role="alert">{error}</p>;
